@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Ryotaro Nakamura", email = "ryotaro612.ooo@gmail.com" }
+    { name = "Ryotaro Nakamura" }
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     "comfy-cli>=1.28.0",
 ]
