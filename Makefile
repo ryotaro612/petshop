@@ -3,42 +3,33 @@
 
 .DEFAULT_GOAL := help
 
-# Keep uv's package cache in the repo, and use the installed Python instead of downloading one.
-export UV_CACHE_DIR := $(CURDIR)/.cache/uv
-export UV_PYTHON_PREFERENCE := only-system
 unexport VIRTUAL_ENV
 
 # Dependencies come from comfyui/uv.lock, so comfy-cli only fetches ComfyUI itself.
 # VIRTUAL_ENV makes comfy-cli run ComfyUI with comfyui/.venv instead of creating its own venv.
-COMFY := VIRTUAL_ENV=$(CURDIR)/comfyui/.venv comfyui/.venv/bin/comfy-cli --skip-prompt --workspace $(CURDIR)/comfyui/ComfyUI
+COMFY := VIRTUAL_ENV=$(CURDIR)/comfyui/.venv comfyui/.venv/bin/comfy-cli --workspace $(CURDIR)/comfyui/ComfyUI
 
-##@ Setup
-
-setup: comfyui/.venv scripts/.venv comfyui/ComfyUI ## install the dependencies and ComfyUI
-
-comfyui/.venv scripts/.venv: %/.venv: %/uv.lock
-	uv sync --project $* --locked
-	touch $@
-
-# Order-only: recreating the venv must not re-install ComfyUI.
-comfyui/ComfyUI: | comfyui/.venv
-	$(COMFY) install --m-series --skip-requirement --skip-torch-or-directml --skip-manager
 
 ##@ Run
-
-# comfyui/ComfyUI holds only ComfyUI's code. Settings (user/), models, custom nodes,
-# inputs and outputs live in comfyui/ itself, so `make clean` keeps them.
-# ComfyUI fails to start if custom_nodes/ is missing from the base directory.
-launch: comfyui/.venv comfyui/ComfyUI ## start ComfyUI with comfy-cli, keeping settings and data in comfyui/
+launch: comfyui/ComfyUI ## start ComfyUI with comfy-cli, keeping settings and data in comfyui/
 	mkdir -p comfyui/custom_nodes
 	$(COMFY) launch -- --base-directory $(CURDIR)/comfyui
 
+# Order-only: recreating the venv must not re-install ComfyUI.
+comfyui/ComfyUI: comfyui/.venv/bin/comfy-cli
+	$(COMFY) install 
+
+
+
+$(CURDIR)/.venv/bin/comfy-cli: comfyui/pyproject.toml comfyui/uv.lock ## install comfy-cli into .venv/bin/comfy-cli
+	cd $(CURDIR)/comfyui && uv venv && uv sync
+
 ##@ Clean
 
-clean: ## remove everything that can be downloaded again (keeps comfyui/user, input and output)
-	rm -rf comfyui/.venv 
+clean: ## remove 
+	rm -rf comfyui/.venv comfyui/ComfyUI
 
-.PHONY: setup launch clean
+.PHONY: launch clean
 
 ##@ Help
 .PHONY: help
