@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja" class="spectrum spectrum--medium spectrum--dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>petshop</title>
+  <link rel="stylesheet" href="/static/spectrum/tokens.css">
+  <link rel="stylesheet" href="/static/spectrum/page.css">
+  <link rel="stylesheet" href="/static/spectrum/typography.css">
+  <link rel="stylesheet" href="/static/spectrum/button.css">
+  <script type="module" src="/static/datastar.js"></script>
+</head>
+<body class="spectrum-Typography" style="margin:0;padding:24px">
+  <h1 class="spectrum-Heading spectrum-Heading--sizeL">petshop</h1>
+  <button class="spectrum-Button spectrum-Button--fill spectrum-Button--accent spectrum-Button--sizeM"
+          data-indicator:fetching data-class:is-pending="$fetching" data-attr:disabled="$fetching"
+          data-on:click="@get('/health')">
+    <span class="spectrum-Button-label">Go のハンドラを呼ぶ</span>
+  </button>
+  <p id="health" class="spectrum-Body spectrum-Body--sizeM"></p>
+</body>
+</html>

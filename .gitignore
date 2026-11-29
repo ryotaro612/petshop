@@ -1,37 +1,22 @@
+# secrets
 .env
 .env.*
 !.env.example
-terraform/.terraform/
-terraform/*.tfstate
-terraform/*.tfstate.*
-terraform/terraform.tfvars
-terraform/crash.log
-outputs/
+
+# images, videos and other working data
 input/
-# ComfyUI: upstream clone and all local/generated state
-comfyui/ComfyUI/
-comfyui/.venv/
-comfyui/models/
-comfyui/user/
-comfyui/custom_nodes/
-comfyui/input/
-comfyui/output/
-comfyui/temp/
+outputs/
+*.png
+*.webp
 *.mp4
 *.mov
 *.webm
-*.png
-*.webp
 
-# Python tooling
-__pycache__/
-*.pyc
-.venv/
-scripts/.venv/
+# Go build output (make build) and air's dev build (make dev)
+bin/
+tmp/
 
-# editor lock / backup files
+# editor and OS files
 .#*
 *~
-
-# uv interpreter + package cache (Makefile keeps them in-repo)
-.cache/
+.DS_Store

@@ -1,35 +1,24 @@
-# petshop: set up the repo so ComfyUI can be started with comfy-cli.
-# Requires git, uv and Python 3.14 (see comfyui/.python-version). Run from the repo root.
+# petshop: the work app (Go + Datastar), shipped as one binary. Run from the repo root.
 
 .DEFAULT_GOAL := help
 
-unexport VIRTUAL_ENV
+# asdf's golang set-env can export a wrong GOROOT; let go find its own.
+unexport GOROOT
 
-# Dependencies come from comfyui/uv.lock, so comfy-cli only fetches ComfyUI itself.
-# VIRTUAL_ENV makes comfy-cli run ComfyUI with comfyui/.venv instead of creating its own venv.
-COMFY := VIRTUAL_ENV=$(CURDIR)/comfyui/.venv comfyui/.venv/bin/comfy-cli --workspace $(CURDIR)/comfyui/ComfyUI
+VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
+##@ App
 
-##@ Run
-launch: comfyui/ComfyUI ## start ComfyUI with comfy-cli, keeping settings and data in comfyui/
-	mkdir -p comfyui/custom_nodes
-	$(COMFY) launch -- --base-directory $(CURDIR)/comfyui
+dev: ## run the app with live reload on http://127.0.0.1:8790
+	go tool air
 
-# Order-only: recreating the venv must not re-install ComfyUI.
-comfyui/ComfyUI: comfyui/.venv/bin/comfy-cli
-	$(COMFY) install 
+build: ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
+	go build -ldflags "-X main.version=$(VERSION)" -o bin/petshop ./cmd/petshop
 
+clean: ## remove build output
+	rm -rf bin tmp
 
-
-$(CURDIR)/.venv/bin/comfy-cli: comfyui/pyproject.toml comfyui/uv.lock ## install comfy-cli into .venv/bin/comfy-cli
-	cd $(CURDIR)/comfyui && uv venv && uv sync
-
-##@ Clean
-
-clean: ## remove 
-	rm -rf comfyui/.venv comfyui/ComfyUI
-
-.PHONY: launch clean
+.PHONY: dev build clean
 
 ##@ Help
 .PHONY: help

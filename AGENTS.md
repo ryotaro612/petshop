@@ -1,23 +1,24 @@
 # Agent instructions
 
 ## Project intent
-Build a local-first illustration editing and sprite production tool. ComfyUI is initially the local workflow/UI surface; RunPod Serverless performs GPU inference; Terraform manages RunPod resources. The user prioritizes visual quality and iterative prompt edits.
+Build a local-first illustration editing and sprite production tool. One Go web application is both the backend and the frontend: Go renders the HTML and holds the domain logic, and Datastar drives the browser side over SSE. Image and video generation is delegated to RunPod Public Endpoints. The user prioritizes visual quality and iterative prompt edits.
 
 ## Requirements
 - Support both whole-image prompt edits and mask-scoped edits.
-- Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask.
+- Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
 - Target a loopable 56-frame sheet with 780x780 pixels per frame; allow preview and loop adjustment before packing.
 - Keep the local Mac free of heavyweight model inference; do not assume a local GPU.
-- Keep API credentials out of browser code, workflows, README examples, and git. Use local environment variables/secrets.
-- Do not silently deploy or incur RunPod charges. Terraform `apply` requires the user's explicit request for that apply action.
+- Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
+- Do not silently incur RunPod charges. Public Endpoints bill per request; do not send generation requests on the user's behalf without being asked.
 
 ## Implementation
-- Keep model-specific workflow details configurable; do not claim a model supports masks or pose control until verified.
-- Store portable ComfyUI workflows under `comfyui/workflows/`.
-- Prefer clear stages: input validation/upload, RunPod job submission, result retrieval, local post-processing, preview/export.
+- Go + Datastar (`github.com/starfederation/datastar-go`); templates are `html/template` today, and templ may replace them. Do not add Node.js or Python tooling.
+- Keep model-specific request details configurable; do not claim a model supports masks, end frames, or pose control until verified against the endpoint's docs.
+- Prefer clear stages: input validation/upload, job submission, result retrieval, local post-processing, preview/export.
+- Video-to-sprite-sheet conversion may run in Go or on RunPod; decide when it is implemented.
 - Document any temporary limitation in README.
-- Do not commit images, videos, masks, model weights, `.env`, Terraform state, or `terraform.tfvars`.
+- Do not commit images, videos, masks, model weights, or `.env`.
 
 ## Conversation continuity
 - Read `MEMORY.md` at the start of work. It records durable requirements and decisions from earlier discussion so the user does not need to repeat them.
