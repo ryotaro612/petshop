@@ -12,9 +12,8 @@ outputs/
 *.mov
 *.webm
 
-# Go build output (make build) and air's dev build (make dev)
+# build output (make build, make dev)
 bin/
-tmp/
 
 # editor and OS files
 .#*

@@ -2,21 +2,16 @@
 
 .DEFAULT_GOAL := help
 
-# asdf's golang set-env can export a wrong GOROOT; let go find its own.
-unexport GOROOT
-
-VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
-
 ##@ App
 
 dev: ## run the app with live reload on http://127.0.0.1:8790
 	go tool air
 
 build: ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
-	go build -ldflags "-X main.version=$(VERSION)" -o bin/petshop ./cmd/petshop
+	go build -o bin/petshop ./cmd/petshop
 
 clean: ## remove build output
-	rm -rf bin tmp
+	rm -rf bin
 
 .PHONY: dev build clean
 

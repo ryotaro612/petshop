@@ -2,10 +2,10 @@
 # Templates and static files are read from web/ on each request in dev builds,
 # so editing them needs only a browser reload.
 root = "."
-tmp_dir = "tmp"
+tmp_dir = "bin"
 
 [build]
-  cmd = "go build -tags dev -o ./tmp/petshop ./cmd/petshop"
-  entrypoint = ["./tmp/petshop"]
+  cmd = "go build -tags dev -o ./bin/petshop-dev ./cmd/petshop"
+  entrypoint = ["./bin/petshop-dev"]
   include_ext = ["go"]
-  exclude_dir = ["tmp", "bin"]
+  exclude_dir = ["bin"]
