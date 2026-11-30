@@ -8,7 +8,7 @@ dev: ## run the app with live reload on http://127.0.0.1:8790
 	go tool air
 
 build: ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
-	go build -o bin/petshop ./cmd/petshop
+	go build -o bin/petshop .
 
 clean: ## remove build output
 	rm -rf bin
