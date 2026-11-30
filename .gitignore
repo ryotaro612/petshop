@@ -19,3 +19,6 @@ bin/
 .#*
 *~
 .DS_Store
+
+# local notes
+README.local.md
