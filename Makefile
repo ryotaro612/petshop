@@ -13,10 +13,14 @@ build: tmp/datastar.js tmp/carbon.js ## build the single binary bin/petshop (ser
 	go tool templ generate
 	go build -o bin/petshop .
 
+test: tmp/datastar.js tmp/carbon.js ## run the tests in parallel with the race detector
+	go tool templ generate
+	go test -race ./...
+
 clean: ## remove build output and downloaded assets
 	rm -rf bin tmp
 
-.PHONY: dev build clean
+.PHONY: dev build test clean
 
 ##@ Assets (written to tmp/, embedded by main.go, served under /static/)
 
