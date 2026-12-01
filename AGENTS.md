@@ -1,24 +1,34 @@
 # Agent instructions
 
 ## Project intent
-Build a local-first illustration editing and sprite production tool. One Go web application is both the backend and the frontend: Go renders the HTML and holds the domain logic, and Datastar drives the browser side over SSE. Image and video generation is delegated to RunPod Public Endpoints. The user prioritizes visual quality and iterative prompt edits.
+Build a local-first tool that edits existing anime illustrations and turns them into videos and sprite sheets. One Go web application is both the backend and the frontend, with Datastar driving the browser over SSE. Image and video generation is delegated to RunPod Public Endpoints. The user prioritizes visual quality and iterative prompt edits.
 
 ## Requirements
 - Support both whole-image prompt edits and mask-scoped edits.
-- Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go.
+- Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
 - Target a loopable 56-frame sheet with 780x780 pixels per frame; allow preview and loop adjustment before packing.
-- Keep the local Mac free of heavyweight model inference; do not assume a local GPU.
+- Keep the local Mac free of model inference; do not assume a local GPU.
+- Serve the whole app from one binary; nothing but the binary is needed to run it.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
-- Do not silently incur RunPod charges. Public Endpoints bill per request; do not send generation requests on the user's behalf without being asked.
+- Do not send generation requests without being asked, because Public Endpoints bill per request.
 
 ## Implementation
-- Go + Datastar (`github.com/starfederation/datastar-go`); pages are templ components (`app/*.templ`). Node.js is used only at build time: `web/` bundles the Carbon Web Components with Vite into `tmp/carbon.js`, which the binary embeds. Do not add Python tooling or a Node.js runtime dependency.
+- Keep implementations minimal; mention an extra mechanism in one line instead of building it.
+- Node.js is allowed only at build time (Vite bundles Carbon into the binary); do not add a Node.js runtime dependency or Python tooling.
+- Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
+- Import each Carbon element's own file, as the Carbon docs show (`…/dropdown/dropdown.js`), not a folder's `index.js`, which registers extra elements.
+- Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
+- Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
 - Keep model-specific request details configurable; do not claim a model supports masks, end frames, or pose control until verified against the endpoint's docs.
 - Prefer clear stages: input validation/upload, job submission, result retrieval, local post-processing, preview/export.
-- Video-to-sprite-sheet conversion may run in Go or on RunPod; decide when it is implemented.
-- Document any temporary limitation in README.
+- Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
+- Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
+
+## Testing
+- Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
+- Keep code under test free of process-wide state so it can run in parallel: use `flag.NewFlagSet`, take an `io.Writer` for output, and leave `slog.SetDefault`, `os.Exit` and environment reads to `main`. Pass values in as arguments instead of using `t.Setenv` or `t.Chdir`, which parallel tests cannot use.
 
 ## Conversation continuity
 - Read `MEMORY.md` at the start of work. It records durable requirements and decisions from earlier discussion so the user does not need to repeat them.
