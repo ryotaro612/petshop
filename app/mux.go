@@ -3,11 +3,7 @@
 // and never sent to the browser.
 package app
 
-import (
-	"net/http"
-
-	"github.com/a-h/templ"
-)
+import "net/http"
 
 // NewMux returns a mux that routes every request of the app to one of the
 // handlers. static receives paths with the /static/ prefix removed.
@@ -19,9 +15,4 @@ func NewMux(static, page, health http.Handler) *http.ServeMux {
 	mux.Handle("GET /{$}", page)
 	mux.Handle("GET /v1/health", health)
 	return mux
-}
-
-// NewPageHandler renders the main page.
-func NewPageHandler() http.Handler {
-	return templ.Handler(page())
 }
