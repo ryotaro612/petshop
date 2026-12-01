@@ -28,6 +28,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Do not commit images, videos, masks, model weights, or `.env`.
 
 ## Testing
+- Put end-to-end tests in `test/`: they serve `app.New` with the static files from `tmp/` and drive it with Chromium through playwright-go. Run them with `make test`, which builds `tmp/` and installs Chromium first.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
 - Keep code under test free of process-wide state so it can run in parallel: use `flag.NewFlagSet`, take an `io.Writer` for output, and leave `slog.SetDefault`, `os.Exit` and environment reads to `main`. Pass values in as arguments instead of using `t.Setenv` or `t.Chdir`, which parallel tests cannot use.
 

@@ -18,8 +18,9 @@ build: $(ASSETS) ## build the single binary bin/petshop (serves http://127.0.0.1
 run: build ## start bin/petshop with the secrets that .env references in 1Password (op run)
 	op run --env-file .env -- ./bin/petshop
 
-test: $(ASSETS) ## run the tests in parallel with the race detector
+test: $(ASSETS) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
 	go tool templ generate
+	go tool playwright install chromium
 	go test -race ./...
 
 clean: ## remove build output and downloaded assets
@@ -29,15 +30,17 @@ clean: ## remove build output and downloaded assets
 
 ##@ Assets (written to tmp/, embedded by main.go, served under /static/)
 
-tmp/datastar.js: Makefile ## download Datastar
-	mkdir -p tmp
+# Order-only (| tmp): create the directory, but never rebuild because its timestamp changed.
+tmp:
+	mkdir -p $@
+
+tmp/datastar.js: Makefile | tmp ## download Datastar
 	curl -fsSL -o $@ https://cdn.jsdelivr.net/gh/starfederation/datastar@$(DATASTAR_VERSION)/bundles/datastar.js
 
 tmp/carbon.js: web/node_modules web/src/carbon.js web/vite.config.js ## bundle the Carbon Web Components imported by web/src/carbon.js
 	cd web && pnpm build
 
-tmp/app.css: web/app.css ## copy the page styles
-	mkdir -p tmp
+tmp/app.css: web/app.css | tmp ## copy the page styles
 	cp web/app.css $@
 
 web/node_modules: web/package.json web/pnpm-lock.yaml

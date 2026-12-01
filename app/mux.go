@@ -3,7 +3,22 @@
 // and never sent to the browser.
 package app
 
-import "net/http"
+import (
+	"io/fs"
+	"net/http"
+)
+
+// New returns the whole app: every handler wired into the mux. static holds
+// the files served under /static/ (the embedded tmp/ in the binary, the same
+// directory on disk in the end-to-end tests).
+func New(static fs.FS) http.Handler {
+	return NewMux(
+		NewStaticHandler(static),
+		NewVideoPageHandler(),
+		NewBillingPageHandler(),
+		NewHealthHandler(),
+	)
+}
 
 // NewMux returns a mux that routes every request of the app to one of the
 // handlers. static receives paths with the /static/ prefix removed.
