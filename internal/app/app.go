@@ -50,7 +50,7 @@ func Handler(files fs.FS, reload bool) http.Handler {
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		sse := datastar.NewSSE(w, r)
-		if err := sse.PatchElements(`<p id="health" class="spectrum-Body spectrum-Body--sizeM">Go: ok</p>`); err != nil {
+		if err := sse.PatchElements(`<p id="health">Go: ok</p>`); err != nil {
 			log.Print(err)
 		}
 	})
