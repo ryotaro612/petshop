@@ -5,7 +5,7 @@ package app
 
 import (
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/a-h/templ"
@@ -21,7 +21,7 @@ func Handler(static fs.FS) http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		sse := datastar.NewSSE(w, r)
 		if err := sse.PatchElementTempl(health("ok")); err != nil {
-			log.Print(err)
+			slog.Error("patch health", "err", err)
 		}
 	})
 
