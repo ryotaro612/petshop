@@ -26,7 +26,7 @@ func page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>petshop</title><style>body{margin:0;padding:2rem;font-family:\"IBM Plex Sans\",system-ui,sans-serif;color:#161616;background:#fff}</style><script type=\"module\" src=\"/static/carbon/button.min.js\"></script><script type=\"module\" src=\"/static/datastar.js\"></script></head><body><h1>petshop</h1><cds-button kind=\"primary\" data-indicator:fetching data-attr:disabled=\"$fetching\" data-on:click=\"@get('/health')\">Go のハンドラを呼ぶ</cds-button><p id=\"health\"></p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>petshop</title><style>body{margin:0;padding:2rem;font-family:\"IBM Plex Sans\",system-ui,sans-serif;color:#161616;background:#fff}</style><script type=\"module\" src=\"/static/carbon.js\"></script><script type=\"module\" src=\"/static/datastar.js\"></script></head><body><h1>petshop</h1><cds-button kind=\"primary\" data-indicator:fetching data-attr:disabled=\"$fetching\" data-on:click=\"@get('/health')\">Go のハンドラを呼ぶ</cds-button><p id=\"health\"></p></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

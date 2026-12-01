@@ -15,6 +15,7 @@ outputs/
 # build output and downloaded assets (make build, make dev)
 bin/
 tmp/
+web/node_modules/
 
 # editor and OS files
 .#*

@@ -7,5 +7,5 @@ tmp_dir = "bin"
   cmd = "go tool templ generate && go build -o ./bin/petshop-dev ."
   entrypoint = ["./bin/petshop-dev"]
   include_ext = ["go", "templ"]
-  exclude_dir = ["bin", "tmp"]
+  exclude_dir = ["bin", "tmp", "web"]
   exclude_regex = ["_templ\\.go$"]
