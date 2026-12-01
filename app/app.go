@@ -4,29 +4,24 @@
 package app
 
 import (
-	"io/fs"
-	"log/slog"
 	"net/http"
 
 	"github.com/a-h/templ"
-	"github.com/starfederation/datastar-go/datastar"
 )
 
-// NewMux returns a mux that routes every request of the app. static holds the
-// files served under /static/.
-func NewMux(static fs.FS) *http.ServeMux {
+// NewMux returns a mux that routes every request of the app to one of the
+// handlers. static receives paths with the /static/ prefix removed.
+func NewMux(static, page, health http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", static))
 	// "example.com/{$}" matches requests with host "example.com" and path "/".
-	mux.Handle("GET /{$}", templ.Handler(page()))
-
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		sse := datastar.NewSSE(w, r)
-		if err := sse.PatchElementTempl(health("ok")); err != nil {
-			slog.Error("patch health", "err", err)
-		}
-	})
-
+	mux.Handle("GET /{$}", page)
+	mux.Handle("GET /health", health)
 	return mux
+}
+
+// NewPageHandler renders the main page.
+func NewPageHandler() http.Handler {
+	return templ.Handler(page())
 }

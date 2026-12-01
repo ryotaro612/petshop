@@ -33,9 +33,14 @@ func main() {
 		slog.Error("embedded assets", "err", err)
 		os.Exit(1)
 	}
+	mux := app.NewMux(
+		app.NewStaticHandler(static),
+		app.NewPageHandler(),
+		app.NewHealthHandler(),
+	)
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
 	slog.Info("listening", "url", "http://"+addr)
-	if err := http.ListenAndServe(addr, app.NewMux(static)); err != nil {
+	if err := http.ListenAndServe(addr, mux); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
