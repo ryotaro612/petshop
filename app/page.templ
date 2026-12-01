@@ -11,14 +11,10 @@ templ page() {
 			<script type="module" src="/static/carbon.js"></script>
 			<script type="module" src="/static/datastar.js"></script>
 		</head>
-		<body>
+		<body data-signals:status="''">
 			<h1>petshop</h1>
-			<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/health')">Go のハンドラを呼ぶ</cds-button>
-			<p id="health"></p>
+			<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Go のハンドラを呼ぶ</cds-button>
+			<p id="health" data-text="$status && 'Go: ' + $status"></p>
 		</body>
 	</html>
-}
-
-templ health(status string) {
-	<p id="health">Go: { status }</p>
 }

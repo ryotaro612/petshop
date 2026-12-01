@@ -26,9 +26,9 @@ func TestNewMux(t *testing.T) {
 	}{
 		{name: "routes /static/ with the prefix removed", method: http.MethodGet, path: "/static/carbon.js", wantStatus: http.StatusOK, wantBody: "static carbon.js"},
 		{name: "routes / to the page", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantBody: "page /"},
-		{name: "routes /health", method: http.MethodGet, path: "/health", wantStatus: http.StatusOK, wantBody: "health /health"},
+		{name: "routes /v1/health", method: http.MethodGet, path: "/v1/health", wantStatus: http.StatusOK, wantBody: "health /v1/health"},
 		{name: "does not route other paths to the page", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound},
-		{name: "rejects methods other than GET", method: http.MethodPost, path: "/health", wantStatus: http.StatusMethodNotAllowed},
+		{name: "rejects methods other than GET", method: http.MethodPost, path: "/v1/health", wantStatus: http.StatusMethodNotAllowed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

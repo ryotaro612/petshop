@@ -17,7 +17,7 @@ func NewMux(static, page, health http.Handler) *http.ServeMux {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", static))
 	// "example.com/{$}" matches requests with host "example.com" and path "/".
 	mux.Handle("GET /{$}", page)
-	mux.Handle("GET /health", health)
+	mux.Handle("GET /v1/health", health)
 	return mux
 }
 
