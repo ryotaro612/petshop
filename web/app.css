@@ -1,0 +1,21 @@
+/* Page styles. make copies this file to tmp/app.css, which the binary embeds
+   and serves at /static/app.css. */
+
+body {
+  margin: 0;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  color: #161616;
+  background: #fff;
+}
+
+/* The header is 3rem tall; the side nav is 16rem wide and stays open from
+   Carbon's lg breakpoint (1056px). */
+main {
+  padding: 5rem 2rem 2rem;
+}
+
+@media (min-width: 66rem) {
+  main {
+    margin-left: 16rem;
+  }
+}

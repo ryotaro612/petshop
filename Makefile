@@ -3,20 +3,22 @@
 .DEFAULT_GOAL := help
 
 DATASTAR_VERSION := v1.0.5
+# Files main.go embeds and serves under /static/.
+ASSETS := tmp/datastar.js tmp/carbon.js tmp/app.css
 
 ##@ App
 
-dev: tmp/datastar.js tmp/carbon.js ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
+dev: $(ASSETS) ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
 	op run --env-file .env -- go tool air
 
-build: tmp/datastar.js tmp/carbon.js ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
+build: $(ASSETS) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go tool templ generate
 	go build -o bin/petshop .
 
 run: build ## start bin/petshop with the secrets that .env references in 1Password (op run)
 	op run --env-file .env -- ./bin/petshop
 
-test: tmp/datastar.js tmp/carbon.js ## run the tests in parallel with the race detector
+test: $(ASSETS) ## run the tests in parallel with the race detector
 	go tool templ generate
 	go test -race ./...
 
@@ -33,6 +35,10 @@ tmp/datastar.js: Makefile ## download Datastar
 
 tmp/carbon.js: web/node_modules web/src/carbon.js web/vite.config.js ## bundle the Carbon Web Components imported by web/src/carbon.js
 	cd web && pnpm build
+
+tmp/app.css: web/app.css ## copy the page styles
+	mkdir -p tmp
+	cp web/app.css $@
 
 web/node_modules: web/package.json web/pnpm-lock.yaml
 	cd web && pnpm install --frozen-lockfile

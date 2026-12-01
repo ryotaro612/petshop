@@ -1,11 +1,11 @@
-# `make dev` runs this: run `make build` and restart the server when Go or
-# templ files change.
+# `make dev` runs this: run `make build` and restart the server when Go,
+# templ, CSS or JS files change.
 root = "."
 tmp_dir = "bin"
 
 [build]
   cmd = "make build"
   entrypoint = ["./bin/petshop"]
-  include_ext = ["go", "templ"]
-  exclude_dir = ["bin", "tmp", "web"]
+  include_ext = ["go", "templ", "css", "js"]
+  exclude_dir = ["bin", "tmp", "web/node_modules"]
   exclude_regex = ["_templ\\.go$"]
