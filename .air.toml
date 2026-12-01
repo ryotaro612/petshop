@@ -1,11 +1,11 @@
-# `make dev` runs this: regenerate templ code, rebuild and restart the server
-# when Go or templ files change.
+# `make dev` runs this: run `make build` and restart the server when Go or
+# templ files change.
 root = "."
 tmp_dir = "bin"
 
 [build]
-  cmd = "go tool templ generate && go build -o ./bin/petshop-dev ."
-  entrypoint = ["./bin/petshop-dev"]
+  cmd = "make build"
+  entrypoint = ["./bin/petshop"]
   include_ext = ["go", "templ"]
   exclude_dir = ["bin", "tmp", "web"]
   exclude_regex = ["_templ\\.go$"]
