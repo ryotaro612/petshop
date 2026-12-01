@@ -1,0 +1,39 @@
+package app
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+)
+
+// Config holds the settings read from the command line.
+type Config struct {
+	LogLevel slog.Level
+	Port     int
+}
+
+// ParseArgs reads the command-line flags (without the program name). Like the
+// flag package, it writes errors and usage to output itself.
+func ParseArgs(args []string, output io.Writer) (Config, error) {
+	var c Config
+	flags := flag.NewFlagSet("petshop", flag.ContinueOnError)
+	flags.SetOutput(output)
+	flags.TextVar(&c.LogLevel, "log-level", slog.LevelInfo, "logging level: debug, info, warn or error")
+	flags.IntVar(&c.Port, "port", 8790, "port to listen on at 127.0.0.1")
+	if err := flags.Parse(args); err != nil {
+		return Config{}, err
+	}
+	fail := func(err error) (Config, error) {
+		fmt.Fprintln(output, err)
+		flags.Usage()
+		return Config{}, err
+	}
+	if flags.NArg() > 0 {
+		return fail(fmt.Errorf("unexpected arguments: %v", flags.Args()))
+	}
+	if c.Port < 1 || c.Port > 65535 {
+		return fail(fmt.Errorf("invalid port %d: must be 1-65535", c.Port))
+	}
+	return c, nil
+}

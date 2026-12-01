@@ -1,0 +1,37 @@
+package app
+
+import (
+	"io"
+	"log/slog"
+	"testing"
+)
+
+func TestParseArgs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		args    []string
+		want    Config
+		wantErr bool
+	}{
+		{name: "defaults", args: nil, want: Config{LogLevel: slog.LevelInfo, Port: 8790}},
+		{name: "both flags", args: []string{"-log-level", "debug", "-port", "9000"}, want: Config{LogLevel: slog.LevelDebug, Port: 9000}},
+		{name: "level is case-insensitive", args: []string{"-log-level=WARN"}, want: Config{LogLevel: slog.LevelWarn, Port: 8790}},
+		{name: "unknown level", args: []string{"-log-level", "verbose"}, wantErr: true},
+		{name: "port too small", args: []string{"-port", "0"}, wantErr: true},
+		{name: "port too large", args: []string{"-port", "70000"}, wantErr: true},
+		{name: "extra argument", args: []string{"extra"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := ParseArgs(tt.args, io.Discard)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseArgs(%q) error = %v, wantErr %v", tt.args, err, tt.wantErr)
+			}
+			if !tt.wantErr && got != tt.want {
+				t.Errorf("ParseArgs(%q) = %+v, want %+v", tt.args, got, tt.want)
+			}
+		})
+	}
+}
