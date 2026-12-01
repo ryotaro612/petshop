@@ -12,10 +12,11 @@ outputs/
 *.mov
 *.webm
 
-# build output and downloaded assets (make build, make dev)
+# build output, generated code and downloaded assets (make build, make test, make dev)
 bin/
 tmp/
 web/node_modules/
+*_templ.go
 
 # editor and OS files
 .#*
