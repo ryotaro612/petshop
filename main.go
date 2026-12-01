@@ -28,6 +28,14 @@ func main() {
 	}
 	slog.SetDefault(app.NewLogger(os.Stderr, c.LogLevel))
 
+	db, err := app.OpenDB(c.DBPath)
+	if err != nil {
+		slog.Error("database", "err", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+	slog.Info("database opened", "path", c.DBPath)
+
 	static, err := fs.Sub(assets, "tmp")
 	if err != nil {
 		slog.Error("embedded assets", "err", err)

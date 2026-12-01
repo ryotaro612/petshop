@@ -4,6 +4,8 @@
 !.env.example
 
 # images, videos and other working data
+*.duckdb
+*.duckdb.wal
 input/
 outputs/
 *.png
