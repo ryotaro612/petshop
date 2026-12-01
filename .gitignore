@@ -12,8 +12,9 @@ outputs/
 *.mov
 *.webm
 
-# build output (make build, make dev)
+# build output and downloaded assets (make build, make dev)
 bin/
+tmp/
 
 # editor and OS files
 .#*

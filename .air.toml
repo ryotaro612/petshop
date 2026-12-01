@@ -1,11 +1,11 @@
-# `make dev` runs this: rebuild and restart the Go server when Go code changes.
-# Templates and static files are read from web/ on each request in dev builds,
-# so editing them needs only a browser reload.
+# `make dev` runs this: regenerate templ code, rebuild and restart the server
+# when Go or templ files change.
 root = "."
 tmp_dir = "bin"
 
 [build]
-  cmd = "go build -tags dev -o ./bin/petshop-dev ."
+  cmd = "go tool templ generate && go build -o ./bin/petshop-dev ."
   entrypoint = ["./bin/petshop-dev"]
-  include_ext = ["go"]
-  exclude_dir = ["bin"]
+  include_ext = ["go", "templ"]
+  exclude_dir = ["bin", "tmp"]
+  exclude_regex = ["_templ\\.go$"]
