@@ -11,6 +11,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Keep the local Mac free of model inference; do not assume a local GPU.
 - Serve the whole app from one binary; nothing but the binary is needed to run it.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
+- Keep the key in 1Password: `.env` holds only an `op://` reference, and `make run` starts the app through `op run`, so 1Password must be unlocked to start it. Never write the real key into `.env`.
 - Do not send generation requests without being asked, because Public Endpoints bill per request.
 
 ## Implementation

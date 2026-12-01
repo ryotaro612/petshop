@@ -6,12 +6,15 @@ DATASTAR_VERSION := v1.0.5
 
 ##@ App
 
-dev: tmp/datastar.js tmp/carbon.js ## run the app with live reload on http://127.0.0.1:8790
-	go tool air
+dev: tmp/datastar.js tmp/carbon.js ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
+	op run --env-file .env -- go tool air
 
 build: tmp/datastar.js tmp/carbon.js ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go tool templ generate
 	go build -o bin/petshop .
+
+run: build ## start bin/petshop with the secrets that .env references in 1Password (op run)
+	op run --env-file .env -- ./bin/petshop
 
 test: tmp/datastar.js tmp/carbon.js ## run the tests in parallel with the race detector
 	go tool templ generate
@@ -20,7 +23,7 @@ test: tmp/datastar.js tmp/carbon.js ## run the tests in parallel with the race d
 clean: ## remove build output and downloaded assets
 	rm -rf bin tmp
 
-.PHONY: dev build test clean
+.PHONY: dev build run test clean
 
 ##@ Assets (written to tmp/, embedded by main.go, served under /static/)
 
