@@ -13,9 +13,9 @@ import (
 	"github.com/ryotaro612/petshop/app"
 )
 
-// Datastar and the Carbon Web Components bundle, written to tmp/ by make.
+// Datastar, the Carbon Web Components bundle and the page styles, written to tmp/ by make.
 //
-//go:embed tmp/datastar.js tmp/carbon.js
+//go:embed tmp/datastar.js tmp/carbon.js tmp/app.css
 var assets embed.FS
 
 func main() {
@@ -43,7 +43,8 @@ func main() {
 	}
 	mux := app.NewMux(
 		app.NewStaticHandler(static),
-		app.NewPageHandler(),
+		app.NewVideoPageHandler(),
+		app.NewBillingPageHandler(),
 		app.NewHealthHandler(),
 	)
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)

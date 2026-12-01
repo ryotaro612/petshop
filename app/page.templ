@@ -1,20 +1,53 @@
 package app
 
-templ page() {
+// Pages of the side navigation. current marks the page being shown.
+const (
+	pageVideo   = "video"
+	pageBilling = "billing"
+)
+
+templ layout(title, current string) {
 	<!DOCTYPE html>
-	<html lang="ja">
+	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>petshop</title>
-			<style>body{margin:0;padding:2rem;font-family:"IBM Plex Sans",system-ui,sans-serif;color:#161616;background:#fff}</style>
+			<title>{ title } · petshop</title>
+			<link rel="stylesheet" href="/static/app.css"/>
 			<script type="module" src="/static/carbon.js"></script>
 			<script type="module" src="/static/datastar.js"></script>
 		</head>
-		<body data-signals:status="''">
-			<h1>petshop</h1>
-			<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Go のハンドラを呼ぶ</cds-button>
-			<p id="health" data-text="$status && 'Go: ' + $status"></p>
+		<body>
+			<cds-header aria-label="petshop">
+				<cds-header-menu-button button-label-active="Close menu" button-label-inactive="Open menu"></cds-header-menu-button>
+				<cds-header-name href="/" prefix="">petshop</cds-header-name>
+				<cds-side-nav aria-label="Side navigation">
+					<cds-side-nav-items>
+						<cds-side-nav-link href="/" active?={ current == pageVideo }>Text to video</cds-side-nav-link>
+						<cds-side-nav-link href="/billing" active?={ current == pageBilling }>Billing</cds-side-nav-link>
+					</cds-side-nav-items>
+				</cds-side-nav>
+			</cds-header>
+			<main>
+				{ children... }
+			</main>
 		</body>
 	</html>
+}
+
+templ videoPage() {
+	@layout("Text to video", pageVideo) {
+		<h1>Text to video</h1>
+		<div data-signals:status="''">
+			<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Check the server</cds-button>
+			<p id="health" data-text="$status && 'Server: ' + $status"></p>
+		</div>
+	}
+}
+
+templ billingPage() {
+	@layout("Billing", pageBilling) {
+		<h1>Billing</h1>
+		<p>Runpod balance and spending will appear here.</p>
+	}
 }

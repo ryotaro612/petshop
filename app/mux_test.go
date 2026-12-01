@@ -15,7 +15,7 @@ func TestNewMux(t *testing.T) {
 			io.WriteString(w, name+" "+r.URL.Path)
 		})
 	}
-	mux := NewMux(stub("static"), stub("page"), stub("health"))
+	mux := NewMux(stub("static"), stub("video"), stub("billing"), stub("health"))
 
 	tests := []struct {
 		name       string
@@ -25,7 +25,8 @@ func TestNewMux(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "routes /static/ with the prefix removed", method: http.MethodGet, path: "/static/carbon.js", wantStatus: http.StatusOK, wantBody: "static carbon.js"},
-		{name: "routes / to the page", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantBody: "page /"},
+		{name: "routes / to the video page", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantBody: "video /"},
+		{name: "routes /billing", method: http.MethodGet, path: "/billing", wantStatus: http.StatusOK, wantBody: "billing /billing"},
 		{name: "routes /v1/health", method: http.MethodGet, path: "/v1/health", wantStatus: http.StatusOK, wantBody: "health /v1/health"},
 		{name: "does not route other paths to the page", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound},
 		{name: "rejects methods other than GET", method: http.MethodPost, path: "/v1/health", wantStatus: http.StatusMethodNotAllowed},
