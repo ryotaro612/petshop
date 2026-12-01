@@ -46,7 +46,7 @@ func layout(title, current string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, " · petshop</title><link rel=\"stylesheet\" href=\"/static/app.css\"><script type=\"module\" src=\"/static/carbon.js\"></script><script type=\"module\" src=\"/static/datastar.js\"></script></head><body><cds-header aria-label=\"petshop\"><cds-header-menu-button button-label-active=\"Close menu\" button-label-inactive=\"Open menu\"></cds-header-menu-button> <cds-header-name href=\"/\" prefix=\"\">petshop</cds-header-name> <cds-side-nav aria-label=\"Side navigation\"><cds-side-nav-items><cds-side-nav-link href=\"/\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, " · petshop</title><link rel=\"stylesheet\" href=\"/static/app.css\"><script type=\"module\" src=\"/static/carbon.js\"></script><script type=\"module\" src=\"/static/datastar.js\"></script></head><body><cds-header aria-label=\"petshop\"><cds-header-menu-button button-label-active=\"Close menu\" button-label-inactive=\"Open menu\"></cds-header-menu-button> <cds-header-name href=\"/\" prefix=\"\">Petshop</cds-header-name> <cds-side-nav aria-label=\"Side navigation\"><cds-side-nav-items><cds-side-nav-link href=\"/\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
