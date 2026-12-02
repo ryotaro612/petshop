@@ -16,6 +16,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
+- Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage (a library requires it, or the value holds a lock); signal "not configured" with a zero field, not nil.
 - Node.js is allowed only at build time (Vite bundles Carbon into the binary); do not add a Node.js runtime dependency or Python tooling.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Import each Carbon element's own file, as the Carbon docs show (`…/dropdown/dropdown.js`), not a folder's `index.js`, which registers extra elements.
@@ -31,6 +32,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Testing
 - Put end-to-end tests in `test/`: they serve `app.NewMux` with an empty Runpod key and a temporary database, and drive it with Chromium through playwright-go. Run them with `make test`, which builds `app/static/` and installs Chromium first.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
+- Pass `t.Context()` to code under test, not `context.Background()`, so its work is canceled when the test ends.
 - Keep code under test free of process-wide state so it can run in parallel: use `flag.NewFlagSet`, take an `io.Writer` for output, and leave `slog.SetDefault`, `os.Exit` and environment reads to `main`. Pass values in as arguments instead of using `t.Setenv` or `t.Chdir`, which parallel tests cannot use.
 
 ## Conversation continuity
