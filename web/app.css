@@ -23,3 +23,26 @@ main {
     margin-left: 16rem;
   }
 }
+
+/* Billing page: the balance in large type, the daily spending as a ruled table. */
+.billing-balance {
+  font-size: 2rem;
+  margin: 0.5rem 0;
+}
+
+.billing-spending {
+  border-collapse: collapse;
+  min-width: 20rem;
+}
+
+.billing-spending th,
+.billing-spending td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--cds-border-subtle);
+  text-align: left;
+}
+
+.billing-spending td:last-child,
+.billing-spending th:last-child {
+  text-align: right;
+}

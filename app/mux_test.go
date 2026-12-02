@@ -23,6 +23,7 @@ func TestNewMux(t *testing.T) {
 		{name: "serves the history page", method: http.MethodGet, path: "/history", wantStatus: http.StatusOK, wantContentType: "text/html"},
 		{name: "serves the billing page", method: http.MethodGet, path: "/billing", wantStatus: http.StatusOK, wantContentType: "text/html"},
 		{name: "serves the health check", method: http.MethodGet, path: "/v1/health", wantStatus: http.StatusOK, wantContentType: "application/json"},
+		{name: "serves the billing data", method: http.MethodGet, path: "/v1/billing", wantStatus: http.StatusOK, wantContentType: "text/html"},
 		{name: "does not route other paths to the video page", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound},
 		{name: "rejects methods other than GET", method: http.MethodPost, path: "/v1/health", wantStatus: http.StatusMethodNotAllowed},
 	}

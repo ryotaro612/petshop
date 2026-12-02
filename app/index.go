@@ -8,7 +8,7 @@ import (
 
 // NewVideoPageHandler serves the page for generating videos from text.
 func NewVideoPageHandler() http.Handler {
-	return newPageHandler("/", "Text to video", videoBody())
+	return newPageHandler("/", "Video Generation", videoBody())
 }
 
 // NewHistoryPageHandler serves the page listing generated videos.

@@ -24,7 +24,7 @@ templ layout(path, title string, body templ.Component) {
 				<cds-side-nav aria-label="Side navigation">
 					<cds-side-nav-items>
 						<cds-side-nav-menu title="Videos" expanded?={ path == "/" || path == "/history" }>
-							@navMenuItem("/", "Text to video")
+							@navMenuItem("/", "Video Generation")
 							@navMenuItem("/history", "History")
 						</cds-side-nav-menu>
 						@navLink("/billing", "Billing")
@@ -71,7 +71,7 @@ templ content(title string, body templ.Component) {
 }
 
 templ videoBody() {
-	<h1>Text to video</h1>
+	<h1>Video Generation</h1>
 	<div data-signals:status="''">
 		<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Check the server</cds-button>
 		<p id="health" data-text="$status && 'Server: ' + $status"></p>
@@ -85,5 +85,7 @@ templ historyBody() {
 
 templ billingBody() {
 	<h1>Billing</h1>
-	<p>Runpod balance and spending will appear here.</p>
+	<div id="billing" data-init="@get('/v1/billing')">
+		<p>Loading the balance and spending from Runpod…</p>
+	</div>
 }

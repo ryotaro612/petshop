@@ -1,0 +1,65 @@
+package app
+
+import (
+	"fmt"
+
+	"github.com/ryotaro612/petshop/runpod"
+)
+
+// billingSummary replaces #billing once the data has arrived.
+templ billingSummary(balance runpod.Balance, spending []runpod.Spending) {
+	<div id="billing">
+		<h2>Balance</h2>
+		<p class="billing-balance">{ usd(balance.Amount) }</p>
+		<p>{ billingModeText(balance.Mode) }</p>
+		<h2>Public Endpoint spending, last 30 days</h2>
+		<p>Total: { usd(totalSpending(spending)) }</p>
+		if len(spending) == 0 {
+			<p>No spending in this period.</p>
+		} else {
+			<table class="billing-spending">
+				<thead>
+					<tr><th>Date (UTC)</th><th>Amount</th></tr>
+				</thead>
+				<tbody>
+					// Newest first.
+					for i := len(spending) - 1; i >= 0; i-- {
+						<tr>
+							<td>{ spending[i].Start.UTC().Format("2006-01-02") }</td>
+							<td>{ usd(spending[i].Amount) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	</div>
+}
+
+templ billingMessage(text string) {
+	<div id="billing">
+		<p>{ text }</p>
+	</div>
+}
+
+func usd(amount float64) string {
+	return fmt.Sprintf("$%.2f", amount)
+}
+
+func totalSpending(spending []runpod.Spending) float64 {
+	var total float64
+	for _, s := range spending {
+		total += s.Amount
+	}
+	return total
+}
+
+func billingModeText(mode string) string {
+	switch mode {
+	case "PREPAID":
+		return "Prepaid: new jobs are refused when the balance runs out."
+	case "POSTPAID":
+		return "Postpaid: usage is invoiced."
+	default:
+		return mode
+	}
+}

@@ -6,11 +6,13 @@ package app
 import (
 	"database/sql"
 	"net/http"
+
+	"github.com/ryotaro612/petshop/runpod"
 )
 
 // NewMux returns a mux that routes every request of the app to its handler.
-// runpodAPIKey and db are for the handlers that call Runpod and store results;
-// none uses them yet.
+// runpodAPIKey is for the handlers that call Runpod (empty disables them), and
+// db is for storing results; no handler uses it yet.
 func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
@@ -20,5 +22,6 @@ func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
 	mux.Handle("GET /history", NewHistoryPageHandler())
 	mux.Handle("GET /billing", NewBillingPageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
+	mux.Handle("GET /v1/billing", NewBillingHandler(runpod.New(runpodAPIKey)))
 	return mux
 }

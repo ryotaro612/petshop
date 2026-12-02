@@ -65,7 +65,7 @@ func layout(path, title string, body templ.Component) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = navMenuItem("/", "Text to video").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = navMenuItem("/", "Video Generation").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -371,7 +371,7 @@ func videoBody() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<h1>Text to video</h1><div data-signals:status=\"''\"><cds-button kind=\"primary\" data-indicator:fetching data-attr:disabled=\"$fetching\" data-on:click=\"@get('/v1/health')\">Check the server</cds-button><p id=\"health\" data-text=\"$status && 'Server: ' + $status\"></p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<h1>Video Generation</h1><div data-signals:status=\"''\"><cds-button kind=\"primary\" data-indicator:fetching data-attr:disabled=\"$fetching\" data-on:click=\"@get('/v1/health')\">Check the server</cds-button><p id=\"health\" data-text=\"$status && 'Server: ' + $status\"></p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -421,7 +421,7 @@ func billingBody() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<h1>Billing</h1><p>Runpod balance and spending will appear here.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<h1>Billing</h1><div id=\"billing\" data-init=\"@get('/v1/billing')\"><p>Loading the balance and spending from Runpod…</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

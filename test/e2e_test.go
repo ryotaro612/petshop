@@ -152,7 +152,7 @@ func TestSidebar(t *testing.T) {
 		if _, err := page.GoBack(); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Locator(heading).ToHaveText("Text to video"); err != nil {
+		if err := expect.Locator(heading).ToHaveText("Video Generation"); err != nil {
 			t.Error(err)
 		}
 		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
@@ -204,6 +204,35 @@ func TestHeader(t *testing.T) {
 	goTo(t, page, base+"/")
 	if err := expect.Locator(page.Locator("cds-header-name")).ToHaveText("Petshop"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestBilling(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		open func(t *testing.T, page playwright.Page, base string)
+	}{
+		{name: "loads on first visit", open: func(t *testing.T, page playwright.Page, base string) {
+			goTo(t, page, base+"/billing")
+		}},
+		{name: "loads after navigating from the sidebar", open: func(t *testing.T, page playwright.Page, base string) {
+			goTo(t, page, base+"/")
+			if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Billing"}).Click(); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			page, base := newPage(t)
+			tt.open(t, page, base)
+			// The tests run without a Runpod key, so the page asks for one.
+			if err := expect.Locator(page.Locator("#billing")).ToContainText("Set RUNPOD_API_KEY"); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }
 
