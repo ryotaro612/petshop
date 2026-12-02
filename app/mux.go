@@ -22,6 +22,8 @@ func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
 	mux.Handle("GET /history", NewHistoryPageHandler())
 	mux.Handle("GET /billing", NewBillingPageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
-	mux.Handle("GET /v1/billing", NewBillingHandler(runpod.New(runpodAPIKey)))
+	client := runpod.New(runpodAPIKey)
+	mux.Handle("GET /billing/balance", NewBalanceHandler(client))
+	mux.Handle("GET /billing/usage", NewUsageHandler(client))
 	return mux
 }

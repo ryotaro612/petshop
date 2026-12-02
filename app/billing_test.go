@@ -40,36 +40,59 @@ func fakeRunpod(t *testing.T, status int) runpod.Client {
 	return client
 }
 
-func TestNewBillingHandler(t *testing.T) {
+func TestBillingHandlers(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
+		handler  func(runpod.Client) http.Handler
 		client   func(t *testing.T) runpod.Client
 		want     []string // in this order
 		wantNone []string
 	}{
 		{
-			name:   "asks for the key when none is set",
-			client: func(t *testing.T) runpod.Client { return runpod.New("") },
-			want:   []string{`id="billing"`, "Set RUNPOD_API_KEY"},
+			name:    "balance: asks for the key when none is set",
+			handler: NewBalanceHandler,
+			client:  func(t *testing.T) runpod.Client { return runpod.New("") },
+			want:    []string{`id="billing-balance"`, "Set RUNPOD_API_KEY", "to see the balance"},
 		},
 		{
-			name:     "reports that Runpod refused the request",
+			name:     "balance: reports that Runpod refused the request",
+			handler:  NewBalanceHandler,
 			client:   func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusForbidden) },
-			want:     []string{`id="billing"`, "Could not load the balance from Runpod."},
+			want:     []string{`id="billing-balance"`, "Could not load the balance from Runpod."},
 			wantNone: []string{"$"},
 		},
 		{
-			name:   "shows the balance and the spending, newest day first",
-			client: func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusOK) },
-			want:   []string{`id="billing"`, "$42.18", "Prepaid", "Total: $1.55", "2026-12-01", "$1.25", "2026-11-30", "$0.30"},
+			name:    "balance: shows the amount and the billing mode",
+			handler: NewBalanceHandler,
+			client:  func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusOK) },
+			want:    []string{`id="billing-balance"`, "$42.18", "Prepaid"},
+		},
+		{
+			name:    "usage: asks for the key when none is set",
+			handler: NewUsageHandler,
+			client:  func(t *testing.T) runpod.Client { return runpod.New("") },
+			want:    []string{`id="billing-usage"`, "Set RUNPOD_API_KEY", "to see the spending"},
+		},
+		{
+			name:     "usage: reports that Runpod refused the request",
+			handler:  NewUsageHandler,
+			client:   func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusForbidden) },
+			want:     []string{`id="billing-usage"`, "Could not load the spending from Runpod."},
+			wantNone: []string{"$"},
+		},
+		{
+			name:    "usage: shows the total and the days, newest first",
+			handler: NewUsageHandler,
+			client:  func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusOK) },
+			want:    []string{`id="billing-usage"`, "Total: $1.55", "2026-12-01", "$1.25", "2026-11-30", "$0.30"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
-			NewBillingHandler(tt.client(t)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/billing", nil))
+			tt.handler(tt.client(t)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil).WithContext(t.Context()))
 			if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
 				t.Errorf("Content-Type = %q, want text/html", got)
 			}

@@ -85,7 +85,12 @@ templ historyBody() {
 
 templ billingBody() {
 	<h1>Billing</h1>
-	<div id="billing" data-init="@get('/v1/billing')">
-		<p>Loading the balance and spending from Runpod…</p>
+	<h2>Balance</h2>
+	<div id={ billingBalanceID } data-init="@get('/billing/balance')">
+		<p>Loading the balance from Runpod…</p>
+	</div>
+	<h2>Public Endpoint spending, last 30 days</h2>
+	<div id={ billingUsageID } data-init="@get('/billing/usage')">
+		<p>Loading the spending from Runpod…</p>
 	</div>
 }

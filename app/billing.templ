@@ -6,13 +6,22 @@ import (
 	"github.com/ryotaro612/petshop/runpod"
 )
 
-// billingSummary replaces #billing once the data has arrived.
-templ billingSummary(balance runpod.Balance, spending []runpod.Spending) {
-	<div id="billing">
-		<h2>Balance</h2>
+// Fragments of the billing page. Each replaces its placeholder in billingBody
+// by id once Datastar has loaded it.
+const (
+	billingBalanceID = "billing-balance"
+	billingUsageID   = "billing-usage"
+)
+
+templ billingBalance(balance runpod.Balance) {
+	<div id={ billingBalanceID }>
 		<p class="billing-balance">{ usd(balance.Amount) }</p>
 		<p>{ billingModeText(balance.Mode) }</p>
-		<h2>Public Endpoint spending, last 30 days</h2>
+	</div>
+}
+
+templ billingUsage(spending []runpod.Spending) {
+	<div id={ billingUsageID }>
 		<p>Total: { usd(totalSpending(spending)) }</p>
 		if len(spending) == 0 {
 			<p>No spending in this period.</p>
@@ -35,8 +44,9 @@ templ billingSummary(balance runpod.Balance, spending []runpod.Spending) {
 	</div>
 }
 
-templ billingMessage(text string) {
-	<div id="billing">
+// billingMessage takes the place of a fragment when it cannot be shown.
+templ billingMessage(id, text string) {
+	<div id={ id }>
 		<p>{ text }</p>
 	</div>
 }

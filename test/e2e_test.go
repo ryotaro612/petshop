@@ -228,9 +228,11 @@ func TestBilling(t *testing.T) {
 			t.Parallel()
 			page, base := newPage(t)
 			tt.open(t, page, base)
-			// The tests run without a Runpod key, so the page asks for one.
-			if err := expect.Locator(page.Locator("#billing")).ToContainText("Set RUNPOD_API_KEY"); err != nil {
-				t.Error(err)
+			// The tests run without a Runpod key, so each fragment asks for one.
+			for _, id := range []string{"#billing-balance", "#billing-usage"} {
+				if err := expect.Locator(page.Locator(id)).ToContainText("Set RUNPOD_API_KEY"); err != nil {
+					t.Errorf("%s: %v", id, err)
+				}
 			}
 		})
 	}
