@@ -6,10 +6,10 @@ import (
 	"net/http"
 )
 
-// Datastar, the Carbon Web Components bundle and the page styles, written to
+// Datastar, the Carbon Web Components bundle and theme, and the page styles, written to
 // app/static/ by make.
 //
-//go:embed static/datastar.js static/carbon.js static/app.css
+//go:embed static/datastar.js static/carbon.js static/carbon.css static/app.css
 var embedded embed.FS
 
 // NewStaticHandler serves the embedded files of app/static/, with paths

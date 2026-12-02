@@ -4,14 +4,18 @@
 body {
   margin: 0;
   font-family: "IBM Plex Sans", system-ui, sans-serif;
-  color: #161616;
-  background: #fff;
+  color: var(--cds-text-primary);
+  background: var(--cds-background);
 }
 
 /* The header is 3rem tall; the side nav is 16rem wide and stays open from
    Carbon's lg breakpoint (1056px). */
 main {
+  box-sizing: border-box;
+  min-height: 100vh;
   padding: 5rem 2rem 2rem;
+  /* Gray content area, as on carbondesignsystem.com (#f4f4f4 in the white theme). */
+  background: var(--cds-layer-01);
 }
 
 @media (min-width: 66rem) {

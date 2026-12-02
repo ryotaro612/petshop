@@ -4,7 +4,7 @@
 
 DATASTAR_VERSION := v1.0.5
 # Files the app package embeds and serves under /static/.
-ASSETS := app/static/datastar.js app/static/carbon.js app/static/app.css
+ASSETS := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
 
 ##@ App
 
@@ -37,8 +37,11 @@ app/static:
 app/static/datastar.js: Makefile | app/static ## download Datastar
 	curl -fsSL -o $@ https://cdn.jsdelivr.net/gh/starfederation/datastar@$(DATASTAR_VERSION)/bundles/datastar.js
 
-app/static/carbon.js: web/node_modules web/src/carbon.js web/vite.config.js ## bundle the Carbon Web Components imported by web/src/carbon.js
+app/static/carbon.js: web/node_modules web/src/carbon.js web/src/theme.scss web/vite.config.js ## bundle the Carbon Web Components and theme imported by web/src/carbon.js
 	cd web && pnpm build
+
+# The same Vite run writes carbon.css (the theme tokens) next to carbon.js.
+app/static/carbon.css: app/static/carbon.js
 
 app/static/app.css: web/app.css | app/static ## copy the page styles
 	cp web/app.css $@

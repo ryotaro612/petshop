@@ -1,0 +1,11 @@
+// Carbon's white theme as CSS custom properties (--cds-*), which the web
+// components read for colors, borders and spacing. Only the tokens are
+// compiled, not Carbon's full stylesheet. Vite writes this to carbon.css.
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/theme' with (
+  $theme: themes.$white
+);
+
+:root {
+  @include theme.theme();
+}
