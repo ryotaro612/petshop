@@ -1,5 +1,5 @@
 // The Carbon Web Components the templates use. Vite bundles them into
-// tmp/carbon.js, which the Go binary embeds and serves at /static/carbon.js.
+// app/static/carbon.js, which the Go binary embeds and serves at /static/carbon.js.
 import "@carbon/web-components/es/components/button/button.js";
 import "@carbon/web-components/es/components/ui-shell/header.js";
 import "@carbon/web-components/es/components/ui-shell/header-name.js";

@@ -1,4 +1,4 @@
-/* Page styles. make copies this file to tmp/app.css, which the binary embeds
+/* Page styles. make copies this file to app/static/app.css, which the binary embeds
    and serves at /static/app.css. */
 
 body {

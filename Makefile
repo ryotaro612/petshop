@@ -3,8 +3,8 @@
 .DEFAULT_GOAL := help
 
 DATASTAR_VERSION := v1.0.5
-# Files main.go embeds and serves under /static/.
-ASSETS := tmp/datastar.js tmp/carbon.js tmp/app.css
+# Files the app package embeds and serves under /static/.
+ASSETS := app/static/datastar.js app/static/carbon.js app/static/app.css
 
 ##@ App
 
@@ -24,23 +24,23 @@ test: $(ASSETS) ## run the unit and browser tests in parallel with the race dete
 	go test -race ./...
 
 clean: ## remove build output and downloaded assets
-	rm -rf bin tmp
+	rm -rf bin app/static
 
 .PHONY: dev build run test clean
 
-##@ Assets (written to tmp/, embedded by main.go, served under /static/)
+##@ Assets (written to app/static/, embedded by the app package, served under /static/)
 
-# Order-only (| tmp): create the directory, but never rebuild because its timestamp changed.
-tmp:
+# Order-only (| app/static): create the directory, but never rebuild because its timestamp changed.
+app/static:
 	mkdir -p $@
 
-tmp/datastar.js: Makefile | tmp ## download Datastar
+app/static/datastar.js: Makefile | app/static ## download Datastar
 	curl -fsSL -o $@ https://cdn.jsdelivr.net/gh/starfederation/datastar@$(DATASTAR_VERSION)/bundles/datastar.js
 
-tmp/carbon.js: web/node_modules web/src/carbon.js web/vite.config.js ## bundle the Carbon Web Components imported by web/src/carbon.js
+app/static/carbon.js: web/node_modules web/src/carbon.js web/vite.config.js ## bundle the Carbon Web Components imported by web/src/carbon.js
 	cd web && pnpm build
 
-tmp/app.css: web/app.css | tmp ## copy the page styles
+app/static/app.css: web/app.css | app/static ## copy the page styles
 	cp web/app.css $@
 
 web/node_modules: web/package.json web/pnpm-lock.yaml

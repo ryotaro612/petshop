@@ -1,13 +1,13 @@
 // Package test holds the end-to-end tests: TestMain serves the app with
-// app.New and drives it with Chromium through playwright-go. `make test`
-// builds the static files into tmp/ and installs Chromium first.
+// app.NewMux and drives it with Chromium through playwright-go. `make test`
+// builds the static files into app/static/ and installs Chromium first.
 package test
 
 import (
 	"fmt"
-	"io/fs"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -27,12 +27,18 @@ func TestMain(m *testing.M) {
 // run starts the app and the browser, runs the tests, and stops both. It
 // returns instead of exiting so that the deferred cleanups run.
 func run(m *testing.M) int {
-	// The same files the binary embeds, read from disk.
-	static := os.DirFS("../tmp")
-	if _, err := fs.Stat(static, "carbon.js"); err != nil {
-		return fail("static files (run `make test` to build tmp/)", err)
+	dir, err := os.MkdirTemp("", "petshop-e2e-")
+	if err != nil {
+		return fail("temp dir", err)
 	}
-	server := httptest.NewServer(app.New(static))
+	defer os.RemoveAll(dir)
+	db, err := app.OpenDB(filepath.Join(dir, "e2e.duckdb"))
+	if err != nil {
+		return fail("database", err)
+	}
+	defer db.Close()
+	// No Runpod key: the tests must never send paid requests.
+	server := httptest.NewServer(app.NewMux("", db))
 	defer server.Close()
 	baseURL = server.URL
 

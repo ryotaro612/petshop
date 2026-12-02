@@ -7,5 +7,5 @@ tmp_dir = "bin"
   cmd = "make build"
   entrypoint = ["./bin/petshop"]
   include_ext = ["go", "templ", "css", "js"]
-  exclude_dir = ["bin", "tmp", "web/node_modules"]
+  exclude_dir = ["bin", "app/static", "web/node_modules"]
   exclude_regex = ["_templ\\.go$"]

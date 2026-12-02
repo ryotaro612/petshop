@@ -4,31 +4,20 @@
 package app
 
 import (
-	"io/fs"
+	"database/sql"
 	"net/http"
 )
 
-// New returns the whole app: every handler wired into the mux. static holds
-// the files served under /static/ (the embedded tmp/ in the binary, the same
-// directory on disk in the end-to-end tests).
-func New(static fs.FS) http.Handler {
-	return NewMux(
-		NewStaticHandler(static),
-		NewVideoPageHandler(),
-		NewBillingPageHandler(),
-		NewHealthHandler(),
-	)
-}
-
-// NewMux returns a mux that routes every request of the app to one of the
-// handlers. static receives paths with the /static/ prefix removed.
-func NewMux(static, video, billing, health http.Handler) *http.ServeMux {
+// NewMux returns a mux that routes every request of the app to its handler.
+// runpodAPIKey and db are for the handlers that call Runpod and store results;
+// none uses them yet.
+func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
-	mux.Handle("GET /static/", http.StripPrefix("/static/", static))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
 	// "example.com/{$}" matches requests with host "example.com" and path "/".
-	mux.Handle("GET /{$}", video)
-	mux.Handle("GET /billing", billing)
-	mux.Handle("GET /v1/health", health)
+	mux.Handle("GET /{$}", NewVideoPageHandler())
+	mux.Handle("GET /billing", NewBillingPageHandler())
+	mux.Handle("GET /v1/health", NewHealthHandler())
 	return mux
 }
