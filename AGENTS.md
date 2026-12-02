@@ -20,6 +20,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Import each Carbon element's own file, as the Carbon docs show (`…/dropdown/dropdown.js`), not a folder's `index.js`, which registers extra elements.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
+- Prefer Datastar over templ for behavior: templ only renders HTML. The layout is sent once; sidebar navigation requests the same path with Datastar, and page handlers answer a `Datastar-Request` with only `#title` and `#main`, so the shell and component state survive.
 - Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
 - Keep model-specific request details configurable; do not claim a model supports masks, end frames, or pose control until verified against the endpoint's docs.
 - Prefer clear stages: input validation/upload, job submission, result retrieval, local post-processing, preview/export.

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -18,6 +19,8 @@ var (
 	baseURL string
 	browser playwright.Browser
 	expect  = playwright.NewPlaywrightAssertions()
+	// anyValue matches an attribute that is present, whatever its value.
+	anyValue = regexp.MustCompile(`.*`)
 )
 
 func TestMain(m *testing.M) {
@@ -77,6 +80,13 @@ func newPage(t *testing.T, opts ...playwright.BrowserNewContextOptions) (playwri
 	return page, baseURL
 }
 
+// navEntry is the sidebar entry (a link or a menu item) that leads to href.
+func navEntry(page playwright.Page, href string) playwright.Locator {
+	// Playwright's CSS also matches inside shadow DOM, so name the Carbon
+	// elements; a bare [href] would match their inner <a> too.
+	return page.Locator(`:is(cds-side-nav-link, cds-side-nav-menu-item)[href="` + href + `"]`)
+}
+
 func goTo(t *testing.T, page playwright.Page, url string) {
 	t.Helper()
 	if _, err := page.Goto(url); err != nil {
@@ -93,6 +103,7 @@ func TestSidebar(t *testing.T) {
 			path, active, inactive string
 		}{
 			{path: "/", active: "/", inactive: "/billing"},
+			{path: "/history", active: "/history", inactive: "/"},
 			{path: "/billing", active: "/billing", inactive: "/"},
 		}
 		for _, tt := range tests {
@@ -100,25 +111,70 @@ func TestSidebar(t *testing.T) {
 				t.Parallel()
 				page, base := newPage(t)
 				goTo(t, page, base+tt.path)
-				links := page.Locator("cds-side-nav-link")
-				if err := expect.Locator(links.And(page.Locator(`[href="`+tt.active+`"]`))).ToHaveAttribute("active", ""); err != nil {
+				if err := expect.Locator(navEntry(page, tt.active)).ToHaveAttribute("active", anyValue); err != nil {
 					t.Error(err)
 				}
-				if err := expect.Locator(links.And(page.Locator(`[href="`+tt.inactive+`"]`))).Not().ToHaveAttribute("active", ""); err != nil {
+				if err := expect.Locator(navEntry(page, tt.inactive)).Not().ToHaveAttribute("active", anyValue); err != nil {
 					t.Error(err)
 				}
 			})
 		}
 	})
 
-	t.Run("navigates to the billing page", func(t *testing.T) {
+	t.Run("navigates without reloading the page, and back", func(t *testing.T) {
 		t.Parallel()
 		page, base := newPage(t)
 		goTo(t, page, base+"/")
+		// A full reload would drop this marker; Datastar navigation keeps it.
+		if _, err := page.Evaluate("window.notReloaded = true"); err != nil {
+			t.Fatal(err)
+		}
 		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Billing"}).Click(); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Page(page).ToHaveTitle("Billing · petshop"); err != nil {
+		heading := page.GetByRole("heading", playwright.PageGetByRoleOptions{Level: playwright.Int(1)})
+		if err := expect.Locator(heading).ToHaveText("Billing"); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Page(page).ToHaveTitle("Billing · Petshop"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Page(page).ToHaveURL(base + "/billing"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(navEntry(page, "/billing")).ToHaveAttribute("active", anyValue); err != nil {
+			t.Error(err)
+		}
+		if kept, err := page.Evaluate("window.notReloaded === true"); err != nil || kept != true {
+			t.Errorf("the page was reloaded (marker = %v, err = %v)", kept, err)
+		}
+
+		if _, err := page.GoBack(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(heading).ToHaveText("Text to video"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("expands the Videos menu like an accordion", func(t *testing.T) {
+		t.Parallel()
+		page, base := newPage(t)
+		goTo(t, page, base+"/billing")
+		menu := page.Locator(`cds-side-nav-menu[title="Videos"]`)
+		if err := expect.Locator(menu).Not().ToHaveAttribute("expanded", anyValue); err != nil {
+			t.Fatal(err)
+		}
+		if err := menu.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Videos"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(menu).ToHaveAttribute("expanded", anyValue); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(navEntry(page, "/history")).ToBeVisible(); err != nil {
 			t.Error(err)
 		}
 	})

@@ -1,53 +1,89 @@
 package app
 
-// Pages of the side navigation. current marks the page being shown.
-const (
-	pageVideo   = "video"
-	pageBilling = "billing"
-)
-
-templ layout(title, current string) {
+// layout is sent once, on the first request for a page. Its sidebar links
+// navigate with Datastar: they push the URL and request the same path again,
+// which answers with content() only, and Datastar swaps #title and #main by
+// id. $path marks the highlighted link; popstate handles the back button.
+templ layout(path, title string, body templ.Component) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ title } · petshop</title>
+			@pageTitle(title)
+			<link rel="stylesheet" href="/static/carbon.css"/>
 			<link rel="stylesheet" href="/static/app.css"/>
 			<script type="module" src="/static/carbon.js"></script>
 			<script type="module" src="/static/datastar.js"></script>
 		</head>
-		<body>
-			<cds-header aria-label="petshop">
-				<cds-header-menu-button button-label-active="Close menu" button-label-inactive="Open menu"></cds-header-menu-button>
+		<body data-signals:path={ "'" + path + "'" } data-on:popstate__window="$path = location.pathname; @get($path)">
+			<cds-header aria-label="Petshop">
+				<cds-header-menu-button button-label-active="Close menu" button-label-inactive="Open menu">
+                </cds-header-menu-button>
 				<cds-header-name href="/" prefix="">Petshop</cds-header-name>
 				<cds-side-nav aria-label="Side navigation">
 					<cds-side-nav-items>
-						<cds-side-nav-link href="/" active?={ current == pageVideo }>Text to video</cds-side-nav-link>
-						<cds-side-nav-link href="/billing" active?={ current == pageBilling }>Billing</cds-side-nav-link>
+						<cds-side-nav-menu title="Videos" expanded?={ path == "/" || path == "/history" }>
+							@navMenuItem("/", "Text to video")
+							@navMenuItem("/history", "History")
+						</cds-side-nav-menu>
+						@navLink("/billing", "Billing")
 					</cds-side-nav-items>
 				</cds-side-nav>
 			</cds-header>
-			<main>
-				{ children... }
-			</main>
+			@pageMain(body)
 		</body>
 	</html>
 }
 
-templ videoPage() {
-	@layout("Text to video", pageVideo) {
-		<h1>Text to video</h1>
-		<div data-signals:status="''">
-			<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Check the server</cds-button>
-			<p id="health" data-text="$status && 'Server: ' + $status"></p>
-		</div>
-	}
+templ navLink(href, label string) {
+	<cds-side-nav-link
+		href={ href }
+		data-attr:active={ "$path == '" + href + "'" }
+		data-on:click__prevent={ "$path = '" + href + "'; history.pushState(null, '', $path); @get($path)" }
+	>{ label }</cds-side-nav-link>
 }
 
-templ billingPage() {
-	@layout("Billing", pageBilling) {
-		<h1>Billing</h1>
-		<p>Runpod balance and spending will appear here.</p>
-	}
+// navMenuItem is navLink for an entry inside an expandable menu.
+templ navMenuItem(href, label string) {
+	<cds-side-nav-menu-item
+		href={ href }
+		data-attr:active={ "$path == '" + href + "'" }
+		data-on:click__prevent={ "$path = '" + href + "'; history.pushState(null, '', $path); @get($path)" }
+	>{ label }</cds-side-nav-menu-item>
+}
+
+templ pageTitle(title string) {
+	<title id="title">{ title } · Petshop</title>
+}
+
+templ pageMain(body templ.Component) {
+	<main id="main">
+		@body
+	</main>
+}
+
+// content is the answer to Datastar's navigation request: the elements that
+// change between pages.
+templ content(title string, body templ.Component) {
+	@pageTitle(title)
+	@pageMain(body)
+}
+
+templ videoBody() {
+	<h1>Text to video</h1>
+	<div data-signals:status="''">
+		<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Check the server</cds-button>
+		<p id="health" data-text="$status && 'Server: ' + $status"></p>
+	</div>
+}
+
+templ historyBody() {
+	<h1>History</h1>
+	<p>Generated videos and their prompts will appear here.</p>
+}
+
+templ billingBody() {
+	<h1>Billing</h1>
+	<p>Runpod balance and spending will appear here.</p>
 }

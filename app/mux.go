@@ -17,6 +17,7 @@ func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
 	// "example.com/{$}" matches requests with host "example.com" and path "/".
 	mux.Handle("GET /{$}", NewVideoPageHandler())
+	mux.Handle("GET /history", NewHistoryPageHandler())
 	mux.Handle("GET /billing", NewBillingPageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
 	return mux
