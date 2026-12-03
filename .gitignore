@@ -16,6 +16,7 @@ outputs/
 
 # build output, generated code and downloaded assets (make build, make test, make dev)
 bin/
+.venv/
 app/static/
 web/node_modules/
 *_templ.go

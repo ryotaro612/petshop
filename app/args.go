@@ -12,6 +12,8 @@ type Config struct {
 	LogLevel slog.Level
 	Port     int
 	DBPath   string
+	// RembgPath is the rembg command used to remove backgrounds.
+	RembgPath string
 }
 
 // ParseArgs reads the command-line flags (without the program name). Like the
@@ -23,6 +25,7 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	flags.TextVar(&c.LogLevel, "log-level", slog.LevelInfo, "logging level: debug, info, warn or error")
 	flags.IntVar(&c.Port, "port", 8790, "port to listen on at 127.0.0.1")
 	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
+	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -40,6 +43,9 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	// An empty path would make SQLite open a temporary database.
 	if c.DBPath == "" {
 		return fail(fmt.Errorf("-db must not be empty"))
+	}
+	if c.RembgPath == "" {
+		return fail(fmt.Errorf("-rembg must not be empty"))
 	}
 	return c, nil
 }

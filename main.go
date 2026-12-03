@@ -29,6 +29,7 @@ func main() {
 	}
 	defer db.Close()
 	slog.Info("database opened", "path", c.DBPath)
+	slog.Info("rembg", "path", c.RembgPath)
 
 	// Set by `make run` / `make dev` through op run from the 1Password reference in .env.
 	runpodAPIKey := os.Getenv("RUNPOD_API_KEY")

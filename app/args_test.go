@@ -14,10 +14,12 @@ func TestParseArgs(t *testing.T) {
 		want    Config
 		wantErr bool
 	}{
-		{name: "defaults", args: nil, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite"}},
-		{name: "both flags", args: []string{"-log-level", "debug", "-port", "9000"}, want: Config{LogLevel: slog.LevelDebug, Port: 9000, DBPath: "petshop.sqlite"}},
-		{name: "level is case-insensitive", args: []string{"-log-level=WARN"}, want: Config{LogLevel: slog.LevelWarn, Port: 8790, DBPath: "petshop.sqlite"}},
-		{name: "db path", args: []string{"-db", "/tmp/x.sqlite"}, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "/tmp/x.sqlite"}},
+		{name: "defaults", args: nil, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg"}},
+		{name: "both flags", args: []string{"-log-level", "debug", "-port", "9000"}, want: Config{LogLevel: slog.LevelDebug, Port: 9000, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg"}},
+		{name: "level is case-insensitive", args: []string{"-log-level=WARN"}, want: Config{LogLevel: slog.LevelWarn, Port: 8790, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg"}},
+		{name: "db path", args: []string{"-db", "/tmp/x.sqlite"}, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "/tmp/x.sqlite", RembgPath: ".venv/bin/rembg"}},
+		{name: "rembg path", args: []string{"-rembg", "/opt/rembg/bin/rembg"}, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite", RembgPath: "/opt/rembg/bin/rembg"}},
+		{name: "empty rembg path", args: []string{"-rembg", ""}, wantErr: true},
 		{name: "empty db path", args: []string{"-db", ""}, wantErr: true},
 		{name: "unknown level", args: []string{"-log-level", "verbose"}, wantErr: true},
 		{name: "port too small", args: []string{"-port", "0"}, wantErr: true},
