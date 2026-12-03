@@ -12,11 +12,11 @@ func TestOpen(t *testing.T) {
 	t.Run("creates the file when it does not exist", func(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), "new.sqlite")
-		db, err := Open(path)
+		sut, err := Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer db.Close()
+		defer sut.Close()
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("file was not created: %v", err)
 		}
@@ -25,22 +25,22 @@ func TestOpen(t *testing.T) {
 	t.Run("keeps the data of an existing file", func(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), "existing.sqlite")
-		db, err := Open(path)
+		sut, err := Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (42)"); err != nil {
+		if _, err := sut.Exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (42)"); err != nil {
 			t.Fatal(err)
 		}
-		db.Close()
+		sut.Close()
 
-		db, err = Open(path)
+		sut, err = Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer db.Close()
+		defer sut.Close()
 		var n int
-		if err := db.QueryRow("SELECT n FROM t").Scan(&n); err != nil {
+		if err := sut.QueryRow("SELECT n FROM t").Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n != 42 {
@@ -51,8 +51,8 @@ func TestOpen(t *testing.T) {
 	t.Run("fails when the directory does not exist", func(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), "missing", "x.sqlite")
-		if db, err := Open(path); err == nil {
-			db.Close()
+		if sut, err := Open(path); err == nil {
+			sut.Close()
 			t.Error("Open succeeded, want an error")
 		}
 	})

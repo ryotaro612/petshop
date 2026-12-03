@@ -40,9 +40,9 @@ func TestNewLogger(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
-			logger := NewLogger(&buf, tt.level)
+			sut := NewLogger(&buf, tt.level)
 			for _, r := range tt.log {
-				logger.Log(context.Background(), r.level, r.msg, r.args...)
+				sut.Log(context.Background(), r.level, r.msg, r.args...)
 			}
 
 			var got []map[string]any
@@ -56,7 +56,7 @@ func TestNewLogger(t *testing.T) {
 				got = append(got, line)
 			}
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("output = %v, want %v", got, tt.want)
+				t.Errorf("NewLogger(%v) wrote %v, want %v", tt.level, got, tt.want)
 			}
 		})
 	}
