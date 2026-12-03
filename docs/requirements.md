@@ -10,7 +10,7 @@ The pet app accepts any frame count and cell size, and shows the character over 
 
 ## Navigation
 
-- **N1** The sidebar has two items: **Video Generation** and **Billing**. Video Generation has no submenu; the History page is removed.
+- **N1** The sidebar has two items: **Video Generation** and **Balance** (the Runpod balance). Video Generation has no submenu; the History page is removed.
 - **N2** Video Generation opens the **sessions page**: one tile per session, sorted by last update (newest first), a search box that filters by session name, and a **plus** button that creates a session. No groups, tags or folders. Expect tens to hundreds of sessions.
 - **N3** Each tile shows the session name and a preview of the furthest step's newest artifact: the newest sheet, else the newest video, else the image. Redoing an earlier step does not change it.
 - **N4** Clicking a tile opens the session at its furthest step.

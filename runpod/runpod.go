@@ -37,28 +37,11 @@ type Balance struct {
 	Mode   string  `json:"billingMode"`   // PREPAID or POSTPAID
 }
 
-// Spending is the cost of one day, from GET /v2/billing/endpoints.
-type Spending struct {
-	Start  time.Time `json:"startTime"`
-	End    time.Time `json:"endTime"`
-	Amount float64   `json:"totalAmount"` // USD
-}
-
 // Balance returns the account balance.
 func (c Client) Balance(ctx context.Context) (Balance, error) {
 	var b Balance
 	err := c.get(ctx, "/v2/billing/balance", &b)
 	return b, err
-}
-
-// EndpointSpending returns the daily spending on Public Endpoints over the
-// last 30 days (the API's defaults), oldest first.
-func (c Client) EndpointSpending(ctx context.Context) ([]Spending, error) {
-	var body struct {
-		Records []Spending `json:"records"`
-	}
-	err := c.get(ctx, "/v2/billing/endpoints", &body)
-	return body.Records, err
 }
 
 func (c Client) get(ctx context.Context, path string, v any) error {

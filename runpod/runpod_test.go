@@ -4,10 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 // newFake starts a fake Runpod API that answers every request with status and
@@ -105,63 +103,6 @@ func TestClientBalance(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("Balance() = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestClientEndpointSpending(t *testing.T) {
-	t.Parallel()
-	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC) }
-	tests := []struct {
-		name    string
-		status  int
-		body    string
-		want    []Spending
-		wantErr string
-	}{
-		{
-			name:   "decodes the daily records",
-			status: http.StatusOK,
-			body: `{"records": [
-				{"startTime": "2026-12-01T00:00:00Z", "endTime": "2026-12-02T00:00:00Z", "totalAmount": 0.3},
-				{"startTime": "2026-12-02T00:00:00Z", "endTime": "2026-12-03T00:00:00Z", "totalAmount": 1.25}
-			], "metadata": {"recordCount": 2}}`,
-			want: []Spending{
-				{Start: day(1), End: day(2), Amount: 0.3},
-				{Start: day(2), End: day(3), Amount: 1.25},
-			},
-		},
-		{
-			name:   "returns no records for a period without spending",
-			status: http.StatusOK,
-			body:   `{"records": [], "metadata": {"recordCount": 0}}`,
-			want:   []Spending{},
-		},
-		{
-			name:    "reports a status other than 200",
-			status:  http.StatusUnauthorized,
-			body:    `{"title": "Unauthorized"}`,
-			wantErr: "401 Unauthorized",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			client, req := newFake(t, tt.status, tt.body)
-			got, err := client.EndpointSpending(t.Context())
-			checkRequest(t, req, "/v2/billing/endpoints")
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want one containing %q", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("EndpointSpending() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

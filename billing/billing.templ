@@ -1,0 +1,48 @@
+package billing
+
+import (
+	"fmt"
+
+	"github.com/ryotaro612/petshop/runpod"
+)
+
+// balanceID is the element that the balance replaces once Datastar loads it.
+const balanceID = "balance"
+
+// Body is the balance page. Runpod answers slowly, so the balance loads as a
+// fragment while Carbon's small loading indicator holds its place.
+templ Body() {
+	<h1 class="cds--type-heading-04">Balance</h1>
+	<div id={ balanceID } class="balance" data-init="@get('/balance/amount')">
+		<cds-loading small description="Loading the balance from Runpod"></cds-loading>
+	</div>
+}
+
+templ balanceFragment(balance runpod.Balance) {
+	<div id={ balanceID } class="balance">
+		<p class="cds--type-heading-05">{ usd(balance.Amount) }</p>
+		<p class="cds--type-body-01">{ modeText(balance.Mode) }</p>
+	</div>
+}
+
+// message takes the place of the balance when it cannot be shown.
+templ message(text string) {
+	<div id={ balanceID } class="balance">
+		<p class="cds--type-body-01">{ text }</p>
+	</div>
+}
+
+func usd(amount float64) string {
+	return fmt.Sprintf("$%.2f", amount)
+}
+
+func modeText(mode string) string {
+	switch mode {
+	case "PREPAID":
+		return "Prepaid: new jobs are refused when the balance runs out."
+	case "POSTPAID":
+		return "Postpaid: usage is invoiced."
+	default:
+		return mode
+	}
+}
