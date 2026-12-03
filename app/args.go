@@ -22,7 +22,7 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	flags.SetOutput(output)
 	flags.TextVar(&c.LogLevel, "log-level", slog.LevelInfo, "logging level: debug, info, warn or error")
 	flags.IntVar(&c.Port, "port", 8790, "port to listen on at 127.0.0.1")
-	flags.StringVar(&c.DBPath, "db", "petshop.duckdb", "path to the DuckDB file, created if it does not exist")
+	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -37,7 +37,7 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	if c.Port < 1 || c.Port > 65535 {
 		return fail(fmt.Errorf("invalid port %d: must be 1-65535", c.Port))
 	}
-	// An empty path would make DuckDB open an in-memory database.
+	// An empty path would make SQLite open a temporary database.
 	if c.DBPath == "" {
 		return fail(fmt.Errorf("-db must not be empty"))
 	}

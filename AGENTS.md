@@ -27,7 +27,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Keep model-specific request details configurable; do not claim a model supports masks, end frames, or pose control until verified against the endpoint's docs.
 - Prefer clear stages: input validation/upload, job submission, result retrieval, local post-processing, preview/export.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
-- Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide (Hailuo 2.3 Fast also takes base64). Uploads are stored in DuckDB until this is decided.
+- Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide (Hailuo 2.3 Fast also takes base64). Uploads are stored in SQLite until this is decided.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
 

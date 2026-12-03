@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/ryotaro612/petshop/app"
+	"github.com/ryotaro612/petshop/db"
 )
 
 func main() {
@@ -21,7 +22,7 @@ func main() {
 	}
 	slog.SetDefault(app.NewLogger(os.Stderr, c.LogLevel))
 
-	db, err := app.OpenDB(c.DBPath)
+	db, err := db.Open(c.DBPath)
 	if err != nil {
 		slog.Error("database", "err", err)
 		os.Exit(1)

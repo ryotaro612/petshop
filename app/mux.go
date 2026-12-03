@@ -4,16 +4,16 @@
 package app
 
 import (
-	"database/sql"
 	"net/http"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
 // NewMux returns a mux that routes every request of the app to its handler.
 // runpodAPIKey is for the handlers that call Runpod (empty disables them), and
 // db stores uploaded images.
-func NewMux(runpodAPIKey string, db *sql.DB) *http.ServeMux {
+func NewMux(runpodAPIKey string, db *sqlx.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))

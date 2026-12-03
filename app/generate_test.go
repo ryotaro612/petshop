@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"database/sql"
 	"image"
 	"image/color"
 	"image/png"
@@ -13,6 +12,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/ryotaro612/petshop/db"
 )
 
 func TestEstimateChoice(t *testing.T) {
@@ -53,9 +55,9 @@ func TestNewEstimateHandler(t *testing.T) {
 	}
 }
 
-func testDB(t *testing.T) *sql.DB {
+func testDB(t *testing.T) *sqlx.DB {
 	t.Helper()
-	db, err := OpenDB(filepath.Join(t.TempDir(), "test.duckdb"))
+	db, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

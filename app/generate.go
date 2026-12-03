@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
@@ -20,9 +21,17 @@ const maxImageBytes = 20 << 20
 // imageTypes are the input formats every offered model accepts.
 var imageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
 
+// storedImage is a row of the images table. The content type is not stored:
+// it is detected from data when the image is served.
+type storedImage struct {
+	ImageID string `db:"image_id"`
+	Name    string `db:"name"`
+	Data    []byte `db:"data"`
+}
+
 // NewImageUploadHandler stores the image posted by the Video Generation form
 // and answers with the #image-preview fragment, which also sets $imageId.
-func NewImageUploadHandler(db *sql.DB) http.Handler {
+func NewImageUploadHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		r.Body = http.MaxBytesReader(w, r.Body, maxImageBytes+1<<20)
@@ -37,30 +46,27 @@ func NewImageUploadHandler(db *sql.DB) http.Handler {
 			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
 			return
 		}
-		contentType := http.DetectContentType(data)
-		if !imageTypes[contentType] {
+		if !imageTypes[http.DetectContentType(data)] {
 			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
 			return
 		}
-		id := newID()
-		if _, err := db.ExecContext(r.Context(),
-			"INSERT INTO images (id, name, content_type, data) VALUES (?, ?, ?, ?)",
-			id, header.Filename, contentType, data); err != nil {
+		img := storedImage{ImageID: newID(), Name: header.Filename, Data: data}
+		if _, err := db.NamedExecContext(r.Context(),
+			"INSERT INTO images (image_id, name, data) VALUES (:image_id, :name, :data)", img); err != nil {
 			slog.Error("store image", "err", err)
 			imagePreviewMessage("Could not store the image.").Render(r.Context(), w)
 			return
 		}
-		imagePreview(id, header.Filename).Render(r.Context(), w)
+		imagePreview(img.ImageID, img.Name).Render(r.Context(), w)
 	})
 }
 
 // NewImageHandler serves a stored image at /images/{id}.
-func NewImageHandler(db *sql.DB) http.Handler {
+func NewImageHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var contentType string
-		var data []byte
-		err := db.QueryRowContext(r.Context(),
-			"SELECT content_type, data FROM images WHERE id = ?", r.PathValue("id")).Scan(&contentType, &data)
+		var img storedImage
+		err := db.GetContext(r.Context(), &img,
+			"SELECT image_id, name, data FROM images WHERE image_id = ?", r.PathValue("id"))
 		if errors.Is(err, sql.ErrNoRows) {
 			http.NotFound(w, r)
 			return
@@ -70,8 +76,8 @@ func NewImageHandler(db *sql.DB) http.Handler {
 			http.Error(w, "could not load the image", http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", contentType)
-		w.Write(data)
+		w.Header().Set("Content-Type", http.DetectContentType(img.Data))
+		w.Write(img.Data)
 	})
 }
 

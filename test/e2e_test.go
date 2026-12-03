@@ -17,6 +17,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/ryotaro612/petshop/app"
+	"github.com/ryotaro612/petshop/db"
 )
 
 var (
@@ -39,7 +40,7 @@ func run(m *testing.M) int {
 		return fail("temp dir", err)
 	}
 	defer os.RemoveAll(dir)
-	db, err := app.OpenDB(filepath.Join(dir, "e2e.duckdb"))
+	db, err := db.Open(filepath.Join(dir, "e2e.sqlite"))
 	if err != nil {
 		return fail("database", err)
 	}

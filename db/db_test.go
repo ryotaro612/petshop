@@ -1,4 +1,4 @@
-package app
+package db
 
 import (
 	"os"
@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func TestOpenDB(t *testing.T) {
+func TestOpen(t *testing.T) {
 	t.Parallel()
 
 	t.Run("creates the file when it does not exist", func(t *testing.T) {
 		t.Parallel()
-		path := filepath.Join(t.TempDir(), "new.duckdb")
-		db, err := OpenDB(path)
+		path := filepath.Join(t.TempDir(), "new.sqlite")
+		db, err := Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -24,8 +24,8 @@ func TestOpenDB(t *testing.T) {
 
 	t.Run("keeps the data of an existing file", func(t *testing.T) {
 		t.Parallel()
-		path := filepath.Join(t.TempDir(), "existing.duckdb")
-		db, err := OpenDB(path)
+		path := filepath.Join(t.TempDir(), "existing.sqlite")
+		db, err := Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +34,7 @@ func TestOpenDB(t *testing.T) {
 		}
 		db.Close()
 
-		db, err = OpenDB(path)
+		db, err = Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,10 +50,10 @@ func TestOpenDB(t *testing.T) {
 
 	t.Run("fails when the directory does not exist", func(t *testing.T) {
 		t.Parallel()
-		path := filepath.Join(t.TempDir(), "missing", "x.duckdb")
-		if db, err := OpenDB(path); err == nil {
+		path := filepath.Join(t.TempDir(), "missing", "x.sqlite")
+		if db, err := Open(path); err == nil {
 			db.Close()
-			t.Error("OpenDB succeeded, want an error")
+			t.Error("Open succeeded, want an error")
 		}
 	})
 }

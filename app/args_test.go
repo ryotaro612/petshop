@@ -14,10 +14,10 @@ func TestParseArgs(t *testing.T) {
 		want    Config
 		wantErr bool
 	}{
-		{name: "defaults", args: nil, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.duckdb"}},
-		{name: "both flags", args: []string{"-log-level", "debug", "-port", "9000"}, want: Config{LogLevel: slog.LevelDebug, Port: 9000, DBPath: "petshop.duckdb"}},
-		{name: "level is case-insensitive", args: []string{"-log-level=WARN"}, want: Config{LogLevel: slog.LevelWarn, Port: 8790, DBPath: "petshop.duckdb"}},
-		{name: "db path", args: []string{"-db", "/tmp/x.duckdb"}, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "/tmp/x.duckdb"}},
+		{name: "defaults", args: nil, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite"}},
+		{name: "both flags", args: []string{"-log-level", "debug", "-port", "9000"}, want: Config{LogLevel: slog.LevelDebug, Port: 9000, DBPath: "petshop.sqlite"}},
+		{name: "level is case-insensitive", args: []string{"-log-level=WARN"}, want: Config{LogLevel: slog.LevelWarn, Port: 8790, DBPath: "petshop.sqlite"}},
+		{name: "db path", args: []string{"-db", "/tmp/x.sqlite"}, want: Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "/tmp/x.sqlite"}},
 		{name: "empty db path", args: []string{"-db", ""}, wantErr: true},
 		{name: "unknown level", args: []string{"-log-level", "verbose"}, wantErr: true},
 		{name: "port too small", args: []string{"-port", "0"}, wantErr: true},
