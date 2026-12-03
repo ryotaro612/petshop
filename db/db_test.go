@@ -18,7 +18,7 @@ func TestOpen(t *testing.T) {
 		}
 		defer sut.Close()
 		if _, err := os.Stat(path); err != nil {
-			t.Errorf("file was not created: %v", err)
+			t.Errorf("Open(%q) did not create the file: %v", path, err)
 		}
 	})
 
@@ -44,7 +44,7 @@ func TestOpen(t *testing.T) {
 			t.Fatal(err)
 		}
 		if n != 42 {
-			t.Errorf("n = %d, want 42", n)
+			t.Errorf("Open(%q) on an existing file: n = %d, want 42", path, n)
 		}
 	})
 
@@ -53,7 +53,7 @@ func TestOpen(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing", "x.sqlite")
 		if sut, err := Open(path); err == nil {
 			sut.Close()
-			t.Error("Open succeeded, want an error")
+			t.Errorf("Open(%q) succeeded, want an error", path)
 		}
 	})
 }
