@@ -57,11 +57,11 @@ func TestServe(t *testing.T) {
 			rec := httptest.NewRecorder()
 			Serve(rec, req, http.StatusNotFound)
 			if rec.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
+				t.Errorf("Serve(404) with datastar=%v: status = %d, want %d", tt.datastar, rec.Code, tt.wantStatus)
 			}
 			for _, want := range tt.want {
 				if !strings.Contains(rec.Body.String(), want) {
-					t.Errorf("body is missing %q:\n%s", want, rec.Body.String())
+					t.Errorf("Serve(404) with datastar=%v: body is missing %q:\n%s", tt.datastar, want, rec.Body.String())
 				}
 			}
 		})
@@ -90,9 +90,10 @@ func TestHandler(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
-			Handler(mux).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil).WithContext(t.Context()))
+			sut := Handler(mux)
+			sut.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil).WithContext(t.Context()))
 			if rec.Code != tt.wantStatus || !strings.Contains(rec.Body.String(), tt.want) || rec.Header().Get("Allow") != tt.wantAllow {
-				t.Errorf("got %d Allow=%q, body:\n%s\nwant %d with %q, Allow=%q", rec.Code, rec.Header().Get("Allow"), rec.Body.String(), tt.wantStatus, tt.want, tt.wantAllow)
+				t.Errorf("Handler: %s %s = %d Allow=%q, body:\n%s\nwant %d with %q, Allow=%q", tt.method, tt.path, rec.Code, rec.Header().Get("Allow"), rec.Body.String(), tt.wantStatus, tt.want, tt.wantAllow)
 			}
 		})
 	}
