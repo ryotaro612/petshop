@@ -276,7 +276,7 @@ func TestVideoGeneration(t *testing.T) {
 		if err := expect.Locator(preview).ToHaveAttribute("alt", "girl.png"); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Locator(preview).ToHaveAttribute("src", regexp.MustCompile(`^/images/[0-9a-f]{32}$`)); err != nil {
+		if err := expect.Locator(preview).ToHaveAttribute("src", regexp.MustCompile(`^/images/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)); err != nil {
 			t.Error(err)
 		}
 	})

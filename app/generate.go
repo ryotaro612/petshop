@@ -1,15 +1,14 @@
 package app
 
 import (
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"uuid"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/runpod"
@@ -50,7 +49,7 @@ func NewImageUploadHandler(db *sqlx.DB) http.Handler {
 			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
 			return
 		}
-		img := storedImage{ImageID: newID(), Name: header.Filename, Data: data}
+		img := storedImage{ImageID: uuid.NewV7().String(), Name: header.Filename, Data: data}
 		if _, err := db.NamedExecContext(r.Context(),
 			"INSERT INTO images (image_id, name, data) VALUES (:image_id, :name, :data)", img); err != nil {
 			slog.Error("store image", "err", err)
@@ -116,10 +115,4 @@ func estimateChoice(signals string) (runpod.Model, int) {
 		duration = model.Durations()[0]
 	}
 	return model, duration
-}
-
-func newID() string {
-	b := make([]byte, 16)
-	rand.Read(b)
-	return hex.EncodeToString(b)
 }

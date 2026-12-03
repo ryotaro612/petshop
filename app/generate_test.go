@@ -102,7 +102,7 @@ func TestImageUpload(t *testing.T) {
 		db := testDB(t)
 		data := pngBytes(t)
 		body := upload(t, NewImageUploadHandler(db), "girl.png", data)
-		m := regexp.MustCompile(`src="/images/([0-9a-f]{32})"`).FindStringSubmatch(body)
+		m := regexp.MustCompile(`src="/images/([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"`).FindStringSubmatch(body)
 		if m == nil || !strings.Contains(body, `data-signals:image-id="&#39;`+m[1]+`&#39;"`) {
 			t.Fatalf("no preview with the image id:\n%s", body)
 		}
