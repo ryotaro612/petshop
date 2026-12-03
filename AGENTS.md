@@ -13,6 +13,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
 - Keep the key in 1Password: `.env` holds only an `op://` reference, and `make run` starts the app through `op run`, so 1Password must be unlocked to start it. Never write the real key into `.env`.
 - Do not send generation requests without being asked, because Public Endpoints bill per request.
+- Offer only video models whose safety checker can be turned off (`enable_safety_checker`, so far only WAN); a clip of 2 s or longer is fine, because clips are trimmed afterwards.
 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
@@ -26,6 +27,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Keep model-specific request details configurable; do not claim a model supports masks, end frames, or pose control until verified against the endpoint's docs.
 - Prefer clear stages: input validation/upload, job submission, result retrieval, local post-processing, preview/export.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
+- Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide (Hailuo 2.3 Fast also takes base64). Uploads are stored in DuckDB until this is decided.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
 

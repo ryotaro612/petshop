@@ -1,0 +1,81 @@
+package app
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/ryotaro612/petshop/runpod"
+)
+
+// videoBody is the Video Generation page. Its signals hold the choices that a
+// generation request will send: $imageId, $model, $duration and $prompt.
+templ videoBody() {
+	<h1>Video Generation</h1>
+	<div class="generate" data-signals={ initialSignals() }>
+		<section>
+			<h2>Image</h2>
+			<form id="image-form" enctype="multipart/form-data">
+				<input
+					type="file"
+					name="image"
+					accept="image/png,image/jpeg,image/webp"
+					aria-label="Image to animate"
+					data-on:change="@post('/generate/image', {contentType: 'form'})"
+				/>
+			</form>
+			<div id="image-preview"><p>No image yet.</p></div>
+		</section>
+		<section>
+			<h2>Model</h2>
+			<label for="model">Model</label>
+			<select id="model" data-bind:model data-on:change="@get('/generate/estimate')">
+				for _, m := range runpod.Models() {
+					<option value={ m.Slug }>{ m.Name }</option>
+				}
+			</select>
+			<div id="estimate" data-init="@get('/generate/estimate')"><p>Loading the price…</p></div>
+		</section>
+		<section>
+			<h2>Prompt</h2>
+			<label for="prompt">Describe the motion</label>
+			<textarea id="prompt" rows="4" data-bind:prompt></textarea>
+		</section>
+		<cds-button kind="primary" disabled>Generate (not available yet)</cds-button>
+	</div>
+}
+
+// initialSignals starts the page on the first (cheapest) model at its
+// shortest length.
+func initialSignals() string {
+	m := runpod.Models()[0]
+	return fmt.Sprintf("{imageId: '', model: '%s', duration: %d, prompt: ''}", m.Slug, m.Durations()[0])
+}
+
+// imagePreview replaces #image-preview after an upload and sets $imageId.
+templ imagePreview(id, name string) {
+	<div id="image-preview" data-signals:image-id={ "'" + id + "'" }>
+		<img src={ "/images/" + id } alt={ name }/>
+	</div>
+}
+
+templ imagePreviewMessage(text string) {
+	<div id="image-preview">
+		<p>{ text }</p>
+	</div>
+}
+
+// estimate replaces #estimate with the durations the model allows and the
+// price of the chosen one. It also writes the duration back to $duration, in
+// case the requested one was not allowed.
+templ estimate(model runpod.Model, duration int, price float64) {
+	<div id="estimate" data-signals:duration={ strconv.Itoa(duration) }>
+		<label for="duration">Length (seconds)</label>
+		<select id="duration" data-bind:duration data-on:change="@get('/generate/estimate')">
+			for _, d := range model.Durations() {
+				<option value={ strconv.Itoa(d) } selected?={ d == duration }>{ strconv.Itoa(d) }</option>
+			}
+		</select>
+		<p class="estimate-price">Estimated cost: { usd(price) } per video</p>
+		<p>{ model.Note }</p>
+	</div>
+}

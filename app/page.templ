@@ -70,14 +70,6 @@ templ content(title string, body templ.Component) {
 	@pageMain(body)
 }
 
-templ videoBody() {
-	<h1>Video Generation</h1>
-	<div data-signals:status="''">
-		<cds-button kind="primary" data-indicator:fetching data-attr:disabled="$fetching" data-on:click="@get('/v1/health')">Check the server</cds-button>
-		<p id="health" data-text="$status && 'Server: ' + $status"></p>
-	</div>
-}
-
 templ historyBody() {
 	<h1>History</h1>
 	<p>Generated videos and their prompts will appear here.</p>

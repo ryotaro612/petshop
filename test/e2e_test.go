@@ -4,7 +4,11 @@
 package test
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -238,14 +242,59 @@ func TestBilling(t *testing.T) {
 	}
 }
 
-func TestServerCheck(t *testing.T) {
+func TestVideoGeneration(t *testing.T) {
 	t.Parallel()
-	page, base := newPage(t)
-	goTo(t, page, base+"/")
-	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Check the server"}).Click(); err != nil {
+
+	t.Run("updates the lengths and the price for the chosen model", func(t *testing.T) {
+		t.Parallel()
+		page, base := newPage(t)
+		goTo(t, page, base+"/")
+		price := page.Locator(".estimate-price")
+		// The default model, WAN 2.5, starts at 3 seconds for $0.05 per second.
+		if err := expect.Locator(price).ToHaveText("Estimated cost: $0.15 per video"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := page.Locator("#model").SelectOption(playwright.SelectOptionValues{Values: &[]string{"wan-2-2-i2v-720"}}); err != nil {
+			t.Fatal(err)
+		}
+		// WAN 2.2 has no 3-second clip, so the length falls back to 5 seconds.
+		if err := expect.Locator(price).ToHaveText("Estimated cost: $0.30 per video"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := page.Locator("#duration").SelectOption(playwright.SelectOptionValues{Values: &[]string{"10"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(price).ToHaveText("Estimated cost: $0.60 per video"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("previews the uploaded image", func(t *testing.T) {
+		t.Parallel()
+		page, base := newPage(t)
+		goTo(t, page, base+"/")
+		if err := page.Locator(`input[type="file"]`).SetInputFiles([]playwright.InputFile{
+			{Name: "girl.png", MimeType: "image/png", Buffer: pngBytes(t)},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		preview := page.Locator("#image-preview img")
+		if err := expect.Locator(preview).ToHaveAttribute("alt", "girl.png"); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(preview).ToHaveAttribute("src", regexp.MustCompile(`^/images/[0-9a-f]{32}$`)); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func pngBytes(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 255, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
 	}
-	if err := expect.Locator(page.Locator("#health")).ToHaveText("Server: ok"); err != nil {
-		t.Error(err)
-	}
+	return buf.Bytes()
 }

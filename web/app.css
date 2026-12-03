@@ -46,3 +46,30 @@ main {
 .billing-spending th:last-child {
   text-align: right;
 }
+
+/* Video Generation: one column of sections; the image preview stays small. */
+.generate {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 40rem;
+}
+
+.generate label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.generate select,
+.generate textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+#image-preview img {
+  max-width: 16rem;
+  max-height: 16rem;
+}
+
