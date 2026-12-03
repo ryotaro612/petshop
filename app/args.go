@@ -14,6 +14,8 @@ type Config struct {
 	DBPath   string
 	// RembgPath is the rembg command used to remove backgrounds.
 	RembgPath string
+	// FFmpegPath is the ffmpeg command used to take frames out of videos.
+	FFmpegPath string
 }
 
 // ParseArgs reads the command-line flags (without the program name). Like the
@@ -26,6 +28,7 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	flags.IntVar(&c.Port, "port", 8790, "port to listen on at 127.0.0.1")
 	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
+	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, or its name on the PATH")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -46,6 +49,9 @@ func ParseArgs(args []string, output io.Writer) (Config, error) {
 	}
 	if c.RembgPath == "" {
 		return fail(fmt.Errorf("-rembg must not be empty"))
+	}
+	if c.FFmpegPath == "" {
+		return fail(fmt.Errorf("-ffmpeg must not be empty"))
 	}
 	return c, nil
 }
