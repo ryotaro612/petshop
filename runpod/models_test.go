@@ -38,9 +38,9 @@ func TestModelPrice(t *testing.T) {
 		want    float64
 		wantOK  bool
 	}{
-		{name: "per-second model", slug: "wan-2-5", seconds: 3, want: 0.15, wantOK: true},
-		{name: "fixed lengths", slug: "wan-2-2-i2v-720", seconds: 8, want: 0.48, wantOK: true},
-		{name: "length the model does not offer", slug: "wan-2-2-i2v-720", seconds: 2, wantOK: false},
+		{name: "shortest length", slug: "wan-2-5", seconds: 3, want: 0.30, wantOK: true},
+		{name: "longest length", slug: "wan-2-5", seconds: 10, want: 1.00, wantOK: true},
+		{name: "length the model does not offer", slug: "wan-2-5", seconds: 2, wantOK: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

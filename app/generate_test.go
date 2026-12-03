@@ -24,8 +24,8 @@ func TestEstimateChoice(t *testing.T) {
 		wantDuration int
 	}{
 		{name: "keeps a valid number", signals: `{"model": "wan-2-5", "duration": 4}`, wantModel: "wan-2-5", wantDuration: 4},
-		{name: "accepts the string a select binds", signals: `{"model": "wan-2-2-i2v-720", "duration": "8"}`, wantModel: "wan-2-2-i2v-720", wantDuration: 8},
-		{name: "falls back to the shortest allowed duration", signals: `{"model": "wan-2-2-i2v-720", "duration": 2}`, wantModel: "wan-2-2-i2v-720", wantDuration: 5},
+		{name: "accepts the string a select binds", signals: `{"model": "wan-2-5", "duration": "8"}`, wantModel: "wan-2-5", wantDuration: 8},
+		{name: "falls back to the shortest allowed duration", signals: `{"model": "wan-2-5", "duration": 2}`, wantModel: "wan-2-5", wantDuration: 3},
 		{name: "falls back to the first model", signals: `{"model": "unknown", "duration": 4}`, wantModel: "wan-2-5", wantDuration: 4},
 		{name: "survives missing signals", signals: ``, wantModel: "wan-2-5", wantDuration: 3},
 	}
@@ -42,11 +42,11 @@ func TestEstimateChoice(t *testing.T) {
 
 func TestNewEstimateHandler(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodGet, `/generate/estimate?datastar={"model":"wan-2-2-i2v-720","duration":"8"}`, nil).WithContext(t.Context())
+	req := httptest.NewRequest(http.MethodGet, `/generate/estimate?datastar={"model":"wan-2-5","duration":"8"}`, nil).WithContext(t.Context())
 	rec := httptest.NewRecorder()
 	NewEstimateHandler().ServeHTTP(rec, req)
 	body := rec.Body.String()
-	for _, want := range []string{`id="estimate"`, `data-signals:duration="8"`, `value="5"`, `value="8" selected`, "Estimated cost: $0.48"} {
+	for _, want := range []string{`id="estimate"`, `data-signals:duration="8"`, `value="3"`, `value="8" selected`, "Estimated cost: $0.80"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body is missing %q:\n%s", want, body)
 		}

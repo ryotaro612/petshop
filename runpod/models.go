@@ -39,34 +39,17 @@ func perSecond(rate float64, min, max int) map[int]float64 {
 	return prices
 }
 
-// Models lists the image-to-video models the app offers, cheapest first.
-// Only models whose content check can be turned off (enable_safety_checker)
-// are offered; clips longer than needed are trimmed after generation.
+// Models lists the image-to-video models the app offers. Only models whose
+// content check can be turned off (enable_safety_checker) and that have been
+// tried with a real request are offered; clips longer than needed are trimmed
+// after generation.
 func Models() []Model {
 	return []Model{
 		{
 			Slug:   "wan-2-5",
-			Name:   "WAN 2.5 (480p)",
-			prices: perSecond(0.05, 3, 10),
-			Note:   "Shortest clips (3 s); generates audio as well. Prices under 5 s are derived from the per-second rate.",
-		},
-		{
-			Slug:   "wan-2-2-i2v-720",
-			Name:   "WAN 2.2 I2V (720p)",
-			prices: map[int]float64{5: 0.30, 8: 0.48, 10: 0.60, 15: 0.90},
-			Note:   "Negative prompt, seed and quality settings.",
-		},
-		{
-			Slug:   "wan-2-1-i2v-720",
-			Name:   "WAN 2.1 I2V (720p)",
-			prices: map[int]float64{5: 0.30, 10: 0.60, 15: 0.90},
-			Note:   "Older version of WAN 2.2 at the same price.",
-		},
-		{
-			Slug:   "wan-2-6-i2v",
-			Name:   "WAN 2.6 I2V (720p)",
-			prices: map[int]float64{5: 0.50, 10: 1.00, 15: 1.50},
-			Note:   "Newest WAN; single or multi-shot.",
+			Name:   "WAN 2.5 (720p)",
+			prices: perSecond(0.10, 3, 10),
+			Note:   "Shortest clips (3 s); generates audio as well. Follows the image's aspect ratio.",
 		},
 	}
 }
