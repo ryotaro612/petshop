@@ -32,8 +32,12 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Do not commit images, videos, masks, model weights, or `.env`.
 
 ## Testing
-- Never let a test call the real Runpod API; point the `runpod.Client` at a fake server (`httptest`), as `TestMain` in `test/` does.
+- Follow *Unit Testing Principles, Practices, and Patterns* (Khorikov): test observable behavior through the public API, never private fields, so tests survive refactoring; test unexported code directly only when no public path can reach it.
+- Write each test as Arrange, Act, Assert with one Act; split behaviors into separate tests or tables instead of branching on `if` inside a test.
+- Follow the Go wiki's Go Test Comments: use `t.Error` so a test reports every failure, and `t.Fatal` only when setup fails or later checks cannot run; write messages as `Func(input) = got, want want`, naming the request for a handler (`GET /path = 404, want 200`); do not write assert helpers.
+- Fake only unmanaged out-of-process dependencies, which here means Runpod: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API. Use the real SQLite for the app's own data.
 - Test behavior that one handler or function decides with a unit test; add a browser test in `test/` only for what needs a real browser, such as Datastar patching the page or Carbon elements responding.
+- Name the value a test exercises `sut` (system under test), such as a handler, the mux, a client or an opened database; call a function under test directly.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
 - Pass `t.Context()` to code under test, not `context.Background()`, so its work is canceled when the test ends.
 - Keep code under test free of process-wide state so it can run in parallel: use `flag.NewFlagSet`, take an `io.Writer` for output, and leave `slog.SetDefault`, `os.Exit` and environment reads to `main`. Pass values in as arguments instead of using `t.Setenv` or `t.Chdir`, which parallel tests cannot use.
