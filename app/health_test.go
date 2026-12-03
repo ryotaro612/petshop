@@ -10,16 +10,17 @@ import (
 func TestNewHealthHandler(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
-	NewHealthHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
+	sut := NewHealthHandler()
+	sut.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
 
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
-		t.Errorf("Content-Type = %q, want application/json", got)
+		t.Errorf("GET /v1/health: Content-Type = %q, want application/json", got)
 	}
 	var got Health
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("body is not JSON: %v\n%s", err, rec.Body.String())
+		t.Fatalf("GET /v1/health: body is not JSON: %v\n%s", err, rec.Body.String())
 	}
 	if want := (Health{Status: "ok"}); got != want {
-		t.Errorf("body = %+v, want %+v", got, want)
+		t.Errorf("GET /v1/health: body = %+v, want %+v", got, want)
 	}
 }
