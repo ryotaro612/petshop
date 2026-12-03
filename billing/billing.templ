@@ -1,48 +1,41 @@
 package billing
 
-import (
-	"fmt"
-
-	"github.com/ryotaro612/petshop/runpod"
-)
+import "fmt"
 
 // balanceID is the element that the balance replaces once Datastar loads it.
 const balanceID = "balance"
 
-// Body is the balance page. Runpod answers slowly, so the balance loads as a
-// fragment while Carbon's small loading indicator holds its place.
+// Body is the balance page. The balance loads as a fragment while Carbon's
+// inline loading, meant for retrieving small data such as a status, holds its
+// place; the balance or an error notification then replaces it.
 templ Body() {
 	<h1 class="cds--type-heading-04">Balance</h1>
 	<div id={ balanceID } class="balance" data-init="@get('/balance/amount')">
-		<cds-loading small description="Loading the balance from Runpod"></cds-loading>
+		<cds-inline-loading status="active">Loading the balance…</cds-inline-loading>
 	</div>
 }
 
-templ balanceFragment(balance runpod.Balance) {
+templ balanceFragment(balance Balance) {
 	<div id={ balanceID } class="balance">
 		<p class="cds--type-heading-05">{ usd(balance.Amount) }</p>
-		<p class="cds--type-body-01">{ modeText(balance.Mode) }</p>
 	</div>
 }
 
-// message takes the place of the balance when it cannot be shown.
-templ message(text string) {
+// unavailable takes the place of the balance when Runpod does not return it.
+// Carbon's inline error notification: a title saying what cannot be done, the
+// reason and user action in the body, and no close button, since nothing lies
+// beneath.
+templ unavailable(reason string) {
 	<div id={ balanceID } class="balance">
-		<p class="cds--type-body-01">{ text }</p>
+		<cds-inline-notification
+			kind="error"
+			hide-close-button
+			title="Balance unavailable"
+			subtitle={ reason }
+		></cds-inline-notification>
 	</div>
 }
 
 func usd(amount float64) string {
 	return fmt.Sprintf("$%.2f", amount)
-}
-
-func modeText(mode string) string {
-	switch mode {
-	case "PREPAID":
-		return "Prepaid: new jobs are refused when the balance runs out."
-	case "POSTPAID":
-		return "Postpaid: usage is invoiced."
-	default:
-		return mode
-	}
 }
