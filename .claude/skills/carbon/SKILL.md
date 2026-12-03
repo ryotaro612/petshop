@@ -1,0 +1,62 @@
+---
+name: carbon
+description: Implement or revise petshop's UI so it follows the Carbon Design System (components, tokens, layout, accessibility), checking the official docs, then record what was verified in this skill
+---
+
+Build and revise petshop's UI with Carbon, and keep this skill's knowledge current.
+Use it for any change to `app/*.templ`, `web/src/carbon.js`, `web/src/theme.scss` or `web/app.css`, and for reviews of the UI against Carbon.
+
+## Sources
+
+Trust only the official sources, and cite the page in what you record:
+- Guidelines and component usage: https://carbondesignsystem.com (Elements: color, themes, spacing, typography, 2x grid; Components: each component's Usage, Style and Accessibility tabs).
+- Web Components API (tags, attributes, slots, events): https://web-components.carbondesignsystem.com
+- Source when the docs are silent: https://github.com/carbon-design-system/carbon (`packages/web-components`, `packages/styles`).
+
+Check the version the project uses (`web/package.json`, `web/pnpm-lock.yaml`) and prefer docs for that version.
+
+## Procedure
+
+1. **Read the code first.** Before changing anything, read:
+   - `web/src/carbon.js`: the elements the bundle registers.
+   - `web/src/theme.scss`: the theme.
+   - `app/*.templ`: where `cds-*` elements and Datastar attributes are used.
+   - `web/app.css`: the hand-written styles and the `--cds-*` tokens they use.
+   - `test/e2e_test.go`: how the browser tests find Carbon elements.
+
+   List the Carbon elements and tokens in use, and the UI that is hand-made instead of using a Carbon component.
+2. **Look up each component or token you touch** in the sources above: its intended use, variants, required attributes and accessibility notes. Fetch the page; do not rely on memory.
+3. **Implement**, checking each item below:
+   - Use a Carbon component when one fits the need, instead of hand-made HTML. If you keep hand-made UI, style it only with Carbon tokens and say why.
+   - Use theme tokens (`var(--cds-…)`) for color, never raw hex values, so the theme stays consistent.
+   - Use Carbon's spacing and type scales, not arbitrary sizes.
+   - Follow the component's usage guidance: button kinds and their number per view, labels, and states such as disabled and loading.
+   - Meet the accessibility notes: labels, roles, focus, and keyboard use.
+   - Register each new element in `web/src/carbon.js` with its own file (`…/<component>/<element>.js`), not a folder's `index.js`. Remove imports of elements no template uses anymore.
+   - Keep Datastar working, following `app/CLAUDE.md`: patches replace whole elements, so send Carbon elements back with all their attributes.
+4. **Verify** with `make test`, and look at the change with `make dev` when the layout changed.
+5. **Update this skill** (see below).
+
+## Updating this skill
+
+After each use, add or correct entries under "Verified" and "Deviations":
+- Record only what you confirmed in an official source or by running the app or tests, with the source URL or the test that shows it.
+- Write one fact per bullet, specific to this project; do not copy general documentation.
+- Correct or delete an entry that the docs or the code now contradict.
+- Keep the skill short: when an entry turns into a rule that applies to the whole project, move it to `AGENTS.md` or a directory's `CLAUDE.md` instead.
+
+## Verified
+
+- The theme comes from `@carbon/styles` compiled by Vite (`web/src/theme.scss`, white theme). Without it the components render without borders, spacing or colors.
+- The page area uses `--cds-layer-01` (gray) on `--cds-background`, and tiles use `--cds-layer-02`, following Carbon's layering model.
+- `cds-side-nav-link` takes the `active` attribute for the current page. Datastar sets it with `data-attr:active`, which gives it a value, so tests match any value.
+- With `href`, `cds-button` renders its link inside shadow DOM, and Playwright's `GetByRole("link", Name)` does not find it. Locate it as `cds-button[href=…]` (`test/e2e_test.go`, `newSession`).
+- Playwright's CSS selectors pierce shadow DOM, so a bare `[href]` also matches the inner `<a>` of `cds-side-nav-link`. Name the element in selectors.
+
+## Deviations
+
+UI that does not use Carbon components yet; replace it when the area is next changed, after checking the component's docs:
+- **Name form:** step 1 uses a plain `<input>` and `<button type="submit">` (`app/sessions.templ`). Whether `cds-text-input` and `cds-button type="submit"` work with Datastar's form submission is not verified.
+- **Search box:** the sessions page uses a plain `<input type="search">`; Carbon has `cds-search`. `data-bind` on Carbon inputs is not verified.
+- **Step indicator:** a hand-made list; Carbon has a progress indicator (`cds-progress-indicator`).
+- **Session tiles:** hand-made; Carbon has clickable tiles (`cds-clickable-tile`).
