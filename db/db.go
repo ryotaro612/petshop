@@ -19,7 +19,9 @@ var migrations embed.FS
 // exist, and applies the migrations it has not applied yet. The parent
 // directory must exist.
 func Open(path string) (*sqlx.DB, error) {
-	db, err := sqlx.Open("sqlite", path)
+	// Every connection waits up to 5 s for another's write instead of failing
+	// with SQLITE_BUSY, and WAL lets reads go on while one writes.
+	db, err := sqlx.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
