@@ -1,0 +1,17 @@
+# migrations
+
+Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the ones that apply to this schema; the chapter name is in parentheses.
+
+- Never edit a migration that has been committed or applied; add a new numbered `up` and `down` pair, because databases that already ran the old file will not run it again.
+- Name a primary key after its table (`image_id`, not `id`), so joins and foreign keys read clearly (ID Required).
+- Declare a `FOREIGN KEY` for every reference to another table (Keyless Entry). SQLite enforces them only when each connection sets `PRAGMA foreign_keys = ON`; `db.Open` does not yet, so enable it there (`_pragma=foreign_keys(1)` in the DSN) with the first foreign key.
+- Store one value per column: no comma-separated lists (Jaywalking) and no numbered columns such as `tag1`, `tag2` (Multicolumn Attributes); use a dependent table instead.
+- Give each attribute its own typed column instead of generic attribute-name and value rows (Entity-Attribute-Value).
+- Point a foreign key at exactly one table; do not store a table name next to an id (Polymorphic Associations).
+- Keep one table per kind of thing, not one per date or user (Metadata Tribbles).
+- Store money as an integer of the smallest unit (for example micro-dollars for Runpod prices), not `REAL` (Rounding Errors).
+- Put a fixed set of allowed values in a lookup table referenced by a foreign key, not in a `CHECK (x IN (…))` list (31 Flavors).
+- Store files such as images and videos in `BLOB` columns, not as paths to files elsewhere (Phantom Files).
+- Make columns `NOT NULL` unless a missing value is meaningful; never use a sentinel such as `''` or `-1` for "unknown" (Fear of the Unknown).
+- Add an index only for a query that needs it, and name the query in a comment (Index Shotgun).
+- For tree-shaped data such as edit history, choose closure table or path enumeration over a bare `parent_id` when the tree must be queried by depth (Naive Trees).
