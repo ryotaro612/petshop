@@ -2,32 +2,35 @@
 
 .DEFAULT_GOAL := help
 
-DATASTAR_VERSION := v1.0.5
-VENV := .venv
-# The rembg command the app runs (its -rembg flag defaults to this path).
-REMBG := $(VENV)/bin/rembg
+# Settings: override on the command line, e.g. make dev REMBG_DEVICE=cpu.
+DATASTAR_VERSION ?= v1.0.5
 PYTHON ?= python3
 # rembg's ONNX runtime: cpu, or gpu for NVIDIA CUDA (Linux and Windows only; on macOS it installs no runtime).
 REMBG_DEVICE ?= gpu
+
+# Internal names, lower case by the GNU Make convention.
+venv := .venv
+# The rembg command the app runs (its -rembg flag defaults to this path).
+rembg := $(venv)/bin/rembg
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
-REMBG_MODEL := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
+rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
+# Go code that templ generates next to each .templ file.
+templ_go := $(patsubst %.templ,%_templ.go,$(wildcard app/*.templ))
 # Files the app package embeds and serves under /static/.
-ASSETS := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
+assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
 
 ##@ App
 
-dev: $(ASSETS) $(REMBG) $(REMBG_MODEL) ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
+dev: $(assets) $(rembg) $(rembg_model) ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
 	op run --env-file .env -- go tool air
 
-build: $(ASSETS) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
-	go tool templ generate
+build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
-run: build $(REMBG) $(REMBG_MODEL) ## start bin/petshop with the secrets that .env references in 1Password (op run)
+run: build $(rembg) $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run)
 	op run --env-file .env -- ./bin/petshop
 
-test: $(ASSETS) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
-	go tool templ generate
+test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
 	go tool playwright install chromium
 	go test -race ./...
 
@@ -35,6 +38,9 @@ clean: ## remove build output and downloaded assets
 	rm -rf bin app/static
 
 .PHONY: dev build run test clean
+
+%_templ.go: %.templ
+	go tool templ generate -f $<
 
 ##@ Assets (written to app/static/, embedded by the app package, served under /static/)
 
@@ -61,13 +67,13 @@ web/node_modules: web/package.json web/pnpm-lock.yaml
 ##@ rembg (the app runs it to remove backgrounds; make dev and make run set it up)
 
 # To change REMBG_DEVICE or upgrade rembg, delete .venv and run make dev again.
-$(REMBG):
-	$(PYTHON) -m venv $(VENV)
-	$(VENV)/bin/pip install "rembg[$(REMBG_DEVICE),cli]"
+$(rembg):
+	$(PYTHON) -m venv $(venv)
+	$(venv)/bin/pip install "rembg[$(REMBG_DEVICE),cli]"
 
 # About 1 GB.
-$(REMBG_MODEL): | $(REMBG)
-	$(REMBG) d bria-rmbg
+$(rembg_model): | $(rembg)
+	$(rembg) d bria-rmbg
 
 ##@ Help
 .PHONY: help
