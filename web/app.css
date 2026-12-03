@@ -24,48 +24,145 @@ main {
   }
 }
 
-/* Billing page: the balance in large type, the daily spending as a ruled table. */
-.billing-balance {
-  font-size: 2rem;
-  margin: 0.5rem 0;
+/* Balance page: the amount sits one spacing-05 (1rem) below the heading. */
+.balance {
+  margin-top: 1rem;
 }
 
-.billing-spending {
-  border-collapse: collapse;
-  min-width: 20rem;
+.balance p {
+  margin: 0 0 0.5rem;
 }
 
-.billing-spending th,
-.billing-spending td {
-  padding: 0.5rem 1rem 0.5rem 0;
-  border-bottom: 1px solid var(--cds-border-subtle);
-  text-align: left;
+/* Sessions page: a toolbar above a grid of tiles that wraps with the width. */
+.sessions-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
 }
 
-.billing-spending td:last-child,
-.billing-spending th:last-child {
-  text-align: right;
+.sessions-search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  box-sizing: border-box;
+  padding: 0.6875rem 1rem;
+  font: inherit;
+  border: none;
+  border-bottom: 1px solid var(--cds-border-strong);
+  background: var(--cds-field);
 }
 
-/* Video Generation: one column of sections; the image preview stays small. */
-.generate {
+.session-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.session-tile {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  max-width: 40rem;
+  background: var(--cds-layer-02);
 }
 
-.generate label {
+.session-tile-open {
   display: block;
-  margin-bottom: 0.25rem;
+  padding: 1rem 1rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
 }
 
-.generate select,
-.generate textarea {
-  width: 100%;
+.session-tile-open:hover {
+  background: var(--cds-layer-hover-02);
+}
+
+/* Square, so previews of any aspect ratio line up. */
+.session-tile-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  color: var(--cds-text-secondary);
+  background: var(--cds-layer-01);
+}
+
+.session-tile-name {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.session-tile-updated {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary);
+}
+
+.session-tile cds-button {
+  align-self: flex-end;
+}
+
+/* Session: the steps as a row of labels, the current one underlined. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--cds-border-subtle);
+  color: var(--cds-text-secondary);
+}
+
+.step-current {
+  border-bottom-color: var(--cds-border-interactive);
+  color: var(--cds-text-primary);
+  font-weight: 600;
+}
+
+.session-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin-bottom: 1.5rem;
+}
+
+.session-name-form input {
   box-sizing: border-box;
-  padding: 0.5rem;
+  padding: 0.6875rem 1rem;
   font: inherit;
+  border: none;
+  border-bottom: 1px solid var(--cds-border-strong);
+  background: var(--cds-field);
+}
+
+.form-problem {
+  margin: 0;
+  color: var(--cds-text-error);
+}
+
+.form-saved {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.form-submit {
+  align-self: flex-start;
+  padding: 0.6875rem 4rem 0.6875rem 1rem;
+  font: inherit;
+  color: var(--cds-text-on-color);
+  background: var(--cds-button-primary);
+  border: none;
+  cursor: pointer;
+}
+
+.form-submit:hover {
+  background: var(--cds-button-primary-hover);
 }
 
 #image-preview img {
@@ -73,3 +170,13 @@ main {
   max-height: 16rem;
 }
 
+
+/* 4xx and 5xx pages: Carbon's type classes set the text; the gaps are
+   Carbon's spacing-05 (1rem) and spacing-07 (2rem). */
+.error-page h1 {
+  margin: 0 0 1rem;
+}
+
+.error-page p {
+  margin: 0 0 2rem;
+}

@@ -4,16 +4,14 @@
 package test
 
 import (
-	"bytes"
+	"context"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"testing"
+	"uuid"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/ryotaro612/petshop/app"
@@ -46,7 +44,8 @@ func run(m *testing.M) int {
 	}
 	defer db.Close()
 	// No Runpod key: the tests must never send paid requests.
-	server := httptest.NewServer(app.NewMux("", db))
+	// TestMain has no t.Context(); the server lives until run returns.
+	server := httptest.NewServer(app.NewMux(context.Background(), "", db))
 	defer server.Close()
 	baseURL = server.URL
 
@@ -85,11 +84,11 @@ func newPage(t *testing.T, opts ...playwright.BrowserNewContextOptions) (playwri
 	return page, baseURL
 }
 
-// navEntry is the sidebar entry (a link or a menu item) that leads to href.
+// navEntry is the sidebar link that leads to href.
 func navEntry(page playwright.Page, href string) playwright.Locator {
 	// Playwright's CSS also matches inside shadow DOM, so name the Carbon
-	// elements; a bare [href] would match their inner <a> too.
-	return page.Locator(`:is(cds-side-nav-link, cds-side-nav-menu-item)[href="` + href + `"]`)
+	// element; a bare [href] would match its inner <a> too.
+	return page.Locator(`cds-side-nav-link[href="` + href + `"]`)
 }
 
 func goTo(t *testing.T, page playwright.Page, url string) {
@@ -107,9 +106,9 @@ func TestSidebar(t *testing.T) {
 		tests := []struct {
 			path, active, inactive string
 		}{
-			{path: "/", active: "/", inactive: "/billing"},
-			{path: "/history", active: "/history", inactive: "/"},
-			{path: "/billing", active: "/billing", inactive: "/"},
+			{path: "/", active: "/", inactive: "/balance"},
+			{path: "/sessions/new", active: "/", inactive: "/balance"},
+			{path: "/balance", active: "/balance", inactive: "/"},
 		}
 		for _, tt := range tests {
 			t.Run(tt.path, func(t *testing.T) {
@@ -134,20 +133,20 @@ func TestSidebar(t *testing.T) {
 		if _, err := page.Evaluate("window.notReloaded = true"); err != nil {
 			t.Fatal(err)
 		}
-		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Billing"}).Click(); err != nil {
+		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Balance"}).Click(); err != nil {
 			t.Fatal(err)
 		}
 		heading := page.GetByRole("heading", playwright.PageGetByRoleOptions{Level: playwright.Int(1)})
-		if err := expect.Locator(heading).ToHaveText("Billing"); err != nil {
+		if err := expect.Locator(heading).ToHaveText("Balance"); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Page(page).ToHaveTitle("Billing · Petshop"); err != nil {
+		if err := expect.Page(page).ToHaveTitle("Balance | Petshop"); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Page(page).ToHaveURL(base + "/billing"); err != nil {
+		if err := expect.Page(page).ToHaveURL(base + "/balance"); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Locator(navEntry(page, "/billing")).ToHaveAttribute("active", anyValue); err != nil {
+		if err := expect.Locator(navEntry(page, "/balance")).ToHaveAttribute("active", anyValue); err != nil {
 			t.Error(err)
 		}
 		if kept, err := page.Evaluate("window.notReloaded === true"); err != nil || kept != true {
@@ -161,25 +160,6 @@ func TestSidebar(t *testing.T) {
 			t.Error(err)
 		}
 		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
-			t.Error(err)
-		}
-	})
-
-	t.Run("expands the Videos menu like an accordion", func(t *testing.T) {
-		t.Parallel()
-		page, base := newPage(t)
-		goTo(t, page, base+"/billing")
-		menu := page.Locator(`cds-side-nav-menu[title="Videos"]`)
-		if err := expect.Locator(menu).Not().ToHaveAttribute("expanded", anyValue); err != nil {
-			t.Fatal(err)
-		}
-		if err := menu.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Videos"}).Click(); err != nil {
-			t.Fatal(err)
-		}
-		if err := expect.Locator(menu).ToHaveAttribute("expanded", anyValue); err != nil {
-			t.Error(err)
-		}
-		if err := expect.Locator(navEntry(page, "/history")).ToBeVisible(); err != nil {
 			t.Error(err)
 		}
 	})
@@ -212,18 +192,18 @@ func TestHeader(t *testing.T) {
 	}
 }
 
-func TestBilling(t *testing.T) {
+func TestBalance(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name string
 		open func(t *testing.T, page playwright.Page, base string)
 	}{
 		{name: "loads on first visit", open: func(t *testing.T, page playwright.Page, base string) {
-			goTo(t, page, base+"/billing")
+			goTo(t, page, base+"/balance")
 		}},
 		{name: "loads after navigating from the sidebar", open: func(t *testing.T, page playwright.Page, base string) {
 			goTo(t, page, base+"/")
-			if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Billing"}).Click(); err != nil {
+			if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Balance"}).Click(); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -233,62 +213,163 @@ func TestBilling(t *testing.T) {
 			t.Parallel()
 			page, base := newPage(t)
 			tt.open(t, page, base)
-			// The tests run without a Runpod key, so each fragment asks for one.
-			for _, id := range []string{"#billing-balance", "#billing-usage"} {
-				if err := expect.Locator(page.Locator(id)).ToContainText("Set RUNPOD_API_KEY"); err != nil {
-					t.Errorf("%s: %v", id, err)
-				}
+			// The tests run without a Runpod key, so the loaded fragment asks for one.
+			if err := expect.Locator(page.Locator("#balance")).ToContainText("Set RUNPOD_API_KEY"); err != nil {
+				t.Error(err)
 			}
 		})
 	}
 }
 
-func TestVideoGeneration(t *testing.T) {
-	t.Parallel()
-
-	t.Run("updates the price for the chosen length", func(t *testing.T) {
-		t.Parallel()
-		page, base := newPage(t)
-		goTo(t, page, base+"/")
-		price := page.Locator(".estimate-price")
-		// WAN 2.5 starts at 3 seconds for $0.10 per second.
-		if err := expect.Locator(price).ToHaveText("Estimated cost: $0.30 per video"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := page.Locator("#duration").SelectOption(playwright.SelectOptionValues{Values: &[]string{"10"}}); err != nil {
-			t.Fatal(err)
-		}
-		if err := expect.Locator(price).ToHaveText("Estimated cost: $1.00 per video"); err != nil {
-			t.Error(err)
-		}
-	})
-
-	t.Run("previews the uploaded image", func(t *testing.T) {
-		t.Parallel()
-		page, base := newPage(t)
-		goTo(t, page, base+"/")
-		if err := page.Locator(`input[type="file"]`).SetInputFiles([]playwright.InputFile{
-			{Name: "girl.png", MimeType: "image/png", Buffer: pngBytes(t)},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		preview := page.Locator("#image-preview img")
-		if err := expect.Locator(preview).ToHaveAttribute("alt", "girl.png"); err != nil {
-			t.Fatal(err)
-		}
-		if err := expect.Locator(preview).ToHaveAttribute("src", regexp.MustCompile(`^/images/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)); err != nil {
-			t.Error(err)
-		}
-	})
-}
-
-func pngBytes(t *testing.T) []byte {
+// newSession creates a session named name through the New session button and
+// step 1's form, and returns the page showing it.
+func newSession(t *testing.T, name string) (playwright.Page, string) {
 	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	img.Set(0, 0, color.RGBA{R: 255, A: 255})
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
+	page, base := newPage(t)
+	goTo(t, page, base+"/")
+	// Carbon's button keeps its link in shadow DOM, so find the element itself.
+	if err := page.Locator(`cds-button[href="/sessions/new"]`).Click(); err != nil {
 		t.Fatal(err)
 	}
-	return buf.Bytes()
+	if err := page.GetByLabel("Session name").Fill(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Page(page).ToHaveURL(regexp.MustCompile(`/sessions/[0-9a-f-]{36}$`)); err != nil {
+		t.Fatal(err)
+	}
+	return page, base
+}
+
+// tile is the tile of the session named name on the sessions page.
+func tile(page playwright.Page, name string) playwright.Locator {
+	return page.Locator(".session-tile").Filter(playwright.LocatorFilterOptions{HasText: name})
+}
+
+// uniqueName names a session after its test plus a random suffix, because the
+// tests share one database, also across runs with -count.
+func uniqueName(t *testing.T, prefix string) string {
+	return prefix + " " + t.Name() + " " + uuid.NewV4().String()[:8]
+}
+
+func TestSessions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("creates a session and lists it as a tile", func(t *testing.T) {
+		t.Parallel()
+		name := uniqueName(t, "e2e create")
+		page, _ := newSession(t, name)
+		if err := expect.Page(page).ToHaveTitle(name + " | Petshop"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(page.Locator(`.step[aria-current="step"]`)).ToHaveText("1. Name"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
+			t.Error(err)
+		}
+		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Video Generation"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(tile(page, name)).ToBeVisible(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("opens a session from its tile", func(t *testing.T) {
+		t.Parallel()
+		name := uniqueName(t, "e2e open")
+		page, base := newSession(t, name)
+		url := page.URL()
+		goTo(t, page, base+"/")
+		if err := tile(page, name).GetByRole("link").Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Page(page).ToHaveURL(url); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(page.GetByLabel("Session name")).ToHaveValue(name); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("filters the tiles by name", func(t *testing.T) {
+		t.Parallel()
+		name := uniqueName(t, "e2e filter")
+		page, base := newSession(t, name)
+		goTo(t, page, base+"/")
+		search := page.GetByLabel("Search sessions by name")
+		if err := search.Fill("no session is called this"); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
+			t.Error(err)
+		}
+		if err := search.Fill("e2e filter"); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(tile(page, name)).ToBeVisible(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("rejects an empty name", func(t *testing.T) {
+		t.Parallel()
+		page, base := newPage(t)
+		goTo(t, page, base+"/sessions/new")
+		// Spaces pass the browser's required check but not the server's.
+		if err := page.GetByLabel("Session name").Fill("   "); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(page.GetByRole("alert")).ToHaveText("Enter a name."); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Page(page).ToHaveURL(base + "/sessions/new"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("renames a session", func(t *testing.T) {
+		t.Parallel()
+		page, _ := newSession(t, uniqueName(t, "e2e rename before"))
+		renamed := uniqueName(t, "e2e rename after")
+		if err := page.GetByLabel("Session name").Fill(renamed); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Page(page).ToHaveTitle(renamed + " | Petshop"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(page.GetByRole("status")).ToHaveText("Saved."); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("deletes a session after confirming", func(t *testing.T) {
+		t.Parallel()
+		name := uniqueName(t, "e2e delete")
+		page, base := newSession(t, name)
+		goTo(t, page, base+"/")
+		page.OnDialog(func(d playwright.Dialog) { d.Accept() })
+		if err := tile(page, name).Locator("cds-button", playwright.LocatorLocatorOptions{HasText: "Delete"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
+			t.Error(err)
+		}
+		goTo(t, page, base+"/")
+		if err := expect.Locator(page.Locator("#sessions")).Not().ToContainText("Loading"); err != nil {
+			t.Fatal(err)
+		}
+		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
+			t.Error(err)
+		}
+	})
 }

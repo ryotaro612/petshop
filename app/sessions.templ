@@ -1,0 +1,123 @@
+package app
+
+import (
+	"strconv"
+
+	"github.com/ryotaro612/petshop/layout"
+)
+
+// sessionsBody is the Video Generation page: the search box, the button that
+// starts a session, and the tiles, which load as the #sessions fragment.
+templ sessionsBody() {
+	<h1>Video Generation</h1>
+	<div class="sessions-toolbar" data-signals:q="''">
+		<input
+			type="search"
+			class="sessions-search"
+			placeholder="Search sessions by name"
+			aria-label="Search sessions by name"
+			data-bind:q
+			data-on:input__debounce.300ms="@get('/sessions')"
+		/>
+		<cds-button kind="primary" href="/sessions/new" data-on:click__prevent={ layout.Navigate("/sessions/new") }>New session</cds-button>
+	</div>
+	<div id="sessions" data-init="@get('/sessions')">
+		<p>Loading the sessions…</p>
+	</div>
+}
+
+templ sessionTiles(sessions []session, query string) {
+	<div id="sessions" class="session-tiles">
+		if len(sessions) == 0 && query == "" {
+			<p>No sessions yet. Start one with New session.</p>
+		} else if len(sessions) == 0 {
+			<p>No session name contains “{ query }”.</p>
+		}
+		for _, s := range sessions {
+			@sessionTile(s)
+		}
+	</div>
+}
+
+templ sessionTilesMessage(text string) {
+	<div id="sessions">
+		<p>{ text }</p>
+	</div>
+}
+
+// sessionTile opens the session when clicked; the preview shows the furthest
+// step's newest artifact once steps 2 to 5 exist.
+templ sessionTile(s session) {
+	<article id={ sessionTileID(s.SessionID) } class="session-tile">
+		<a
+			class="session-tile-open"
+			href={ templ.URL("/sessions/" + s.SessionID) }
+			data-on:click__prevent={ layout.Navigate("/sessions/" + s.SessionID) }
+		>
+			<div class="session-tile-preview">No image yet</div>
+			<h2 class="session-tile-name">{ s.Name }</h2>
+			<p class="session-tile-updated">Updated { s.updated() }</p>
+		</a>
+		<cds-button
+			kind="ghost"
+			size="sm"
+			data-on:click={ "confirm('Delete this session and everything made in it?') && @delete('/sessions/" + s.SessionID + "')" }
+		>Delete</cds-button>
+	</article>
+}
+
+// sessionSteps names the steps in order, for the step indicator.
+var sessionSteps = []string{"Name", "Image", "Transparent image", "Video", "Sprite sheet"}
+
+templ stepIndicator(current int) {
+	<ol class="steps" aria-label="Steps">
+		for i, name := range sessionSteps {
+			if i+1 == current {
+				<li class="step step-current" aria-current="step">{ strconv.Itoa(i+1) }. { name }</li>
+			} else {
+				<li class="step step-later">{ strconv.Itoa(i+1) }. { name }</li>
+			}
+		}
+	</ol>
+}
+
+// newSessionBody is step 1 before the session exists.
+templ newSessionBody() {
+	<h1>New session</h1>
+	@stepIndicator(1)
+	<p>Name the session; you can rename it later.</p>
+	@nameForm("/sessions", "", "", false)
+}
+
+// sessionBody is a session at step 1; saved confirms a rename.
+templ sessionBody(s session, saved bool) {
+	<h1>{ s.Name }</h1>
+	@stepIndicator(1)
+	@nameForm("/sessions/"+s.SessionID+"/name", s.Name, "", saved)
+	<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
+}
+
+// nameForm is step 1's form; action creates a session or renames one.
+templ nameForm(action, value, problem string, saved bool) {
+	<form
+		id="session-name-form"
+		class="session-name-form"
+		data-on:submit__prevent={ "@post('" + action + "', {contentType: 'form'})" }
+	>
+		<label for="session-name">Session name</label>
+		<input id="session-name" name="name" type="text" maxlength="100" autocomplete="off" required value={ value }/>
+		if problem != "" {
+			<p class="form-problem" role="alert">{ problem }</p>
+		}
+		if saved {
+			<p class="form-saved" role="status">Saved.</p>
+		}
+		<button type="submit" class="form-submit">
+			if action == "/sessions" {
+				Create
+			} else {
+				Save
+			}
+		</button>
+	</form>
+}

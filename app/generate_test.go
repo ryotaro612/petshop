@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -34,7 +35,9 @@ func TestEstimateChoice(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			model, duration := estimateChoice(tt.signals)
+			var signals estimateSignals
+			json.Unmarshal([]byte(tt.signals), &signals)
+			model, duration := estimateChoice(signals)
 			if model.Slug != tt.wantModel || duration != tt.wantDuration {
 				t.Errorf("estimateChoice(%q) = %s, %d; want %s, %d", tt.signals, model.Slug, duration, tt.wantModel, tt.wantDuration)
 			}

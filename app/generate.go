@@ -11,7 +11,9 @@ import (
 	"uuid"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/runpod"
+	"github.com/starfederation/datastar-go/datastar"
 )
 
 // maxImageBytes matches the largest input image the Runpod models document.
@@ -28,36 +30,42 @@ type storedImage struct {
 	Data    []byte `db:"data"`
 }
 
-// NewImageUploadHandler stores the image posted by the Video Generation form
-// and answers with the #image-preview fragment, which also sets $imageId.
+// NewImageUploadHandler stores the posted image and answers with the
+// #image-preview fragment, which also sets $imageId.
 func NewImageUploadHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		r.Body = http.MaxBytesReader(w, r.Body, maxImageBytes+1<<20)
-		file, header, err := r.FormFile("image")
-		if err != nil {
-			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
+		// Read the upload before the response starts.
+		img, problem := readImage(w, r)
+		sse := datastar.NewSSE(w, r)
+		if problem != "" {
+			sse.PatchElementTempl(imagePreviewMessage(problem))
 			return
 		}
-		defer file.Close()
-		data, err := io.ReadAll(io.LimitReader(file, maxImageBytes+1))
-		if err != nil || len(data) > maxImageBytes {
-			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
-			return
-		}
-		if !imageTypes[http.DetectContentType(data)] {
-			imagePreviewMessage("Choose a PNG, JPEG or WebP image of up to 20 MB.").Render(r.Context(), w)
-			return
-		}
-		img := storedImage{ImageID: uuid.NewV7().String(), Name: header.Filename, Data: data}
 		if _, err := db.NamedExecContext(r.Context(),
 			"INSERT INTO images (image_id, name, data) VALUES (:image_id, :name, :data)", img); err != nil {
 			slog.Error("store image", "err", err)
-			imagePreviewMessage("Could not store the image.").Render(r.Context(), w)
+			sse.PatchElementTempl(imagePreviewMessage("Could not store the image."))
 			return
 		}
-		imagePreview(img.ImageID, img.Name).Render(r.Context(), w)
+		sse.PatchElementTempl(imagePreview(img.ImageID, img.Name))
 	})
+}
+
+// readImage reads the form's "image" file, or returns a message for the user
+// when it is missing, too large, or not a PNG, JPEG or WebP image.
+func readImage(w http.ResponseWriter, r *http.Request) (storedImage, string) {
+	const problem = "Choose a PNG, JPEG or WebP image of up to 20 MB."
+	r.Body = http.MaxBytesReader(w, r.Body, maxImageBytes+1<<20)
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		return storedImage{}, problem
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxImageBytes+1))
+	if err != nil || len(data) > maxImageBytes || !imageTypes[http.DetectContentType(data)] {
+		return storedImage{}, problem
+	}
+	return storedImage{ImageID: uuid.NewV7().String(), Name: header.Filename, Data: data}, ""
 }
 
 // NewImageHandler serves a stored image at /images/{id}.
@@ -67,12 +75,12 @@ func NewImageHandler(db *sqlx.DB) http.Handler {
 		err := db.GetContext(r.Context(), &img,
 			"SELECT image_id, name, data FROM images WHERE image_id = ?", r.PathValue("id"))
 		if errors.Is(err, sql.ErrNoRows) {
-			http.NotFound(w, r)
+			errorpage.Serve(w, r, http.StatusNotFound)
 			return
 		}
 		if err != nil {
 			slog.Error("load image", "err", err)
-			http.Error(w, "could not load the image", http.StatusInternalServerError)
+			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", http.DetectContentType(img.Data))
@@ -86,22 +94,24 @@ func NewImageHandler(db *sqlx.DB) http.Handler {
 // first model and its shortest duration.
 func NewEstimateHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		model, duration := estimateChoice(r.URL.Query().Get("datastar"))
+		var signals estimateSignals
+		datastar.ReadSignals(r, &signals)
+		model, duration := estimateChoice(signals)
 		price, _ := model.Price(duration)
-		estimate(model, duration, price).Render(r.Context(), w)
+		datastar.NewSSE(w, r).PatchElementTempl(estimate(model, duration, price))
 	})
 }
 
-// estimateChoice reads $model and $duration from Datastar's signals. The
-// duration arrives as a number at first and as a string once a <select>
-// binds it, so both are accepted.
-func estimateChoice(signals string) (runpod.Model, int) {
-	var s struct {
-		Model    string          `json:"model"`
-		Duration json.RawMessage `json:"duration"`
-	}
-	json.Unmarshal([]byte(signals), &s)
+// estimateSignals are $model and $duration. The duration arrives as a number
+// at first and as a string once a <select> binds it, so it is kept raw.
+type estimateSignals struct {
+	Model    string          `json:"model"`
+	Duration json.RawMessage `json:"duration"`
+}
+
+// estimateChoice resolves the signals to an offered model and one of its
+// durations.
+func estimateChoice(s estimateSignals) (runpod.Model, int) {
 	model, ok := runpod.ModelBySlug(s.Model)
 	if !ok {
 		model = runpod.Models()[0]
