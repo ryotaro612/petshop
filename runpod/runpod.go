@@ -6,45 +6,41 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"time"
 )
 
-// Client calls Runpod's API with one API key. The billing calls need a key
-// with the billing:read scope. An empty key means Runpod is not configured.
+// Client calls Runpod's API with one API key.
 type Client struct {
-	BaseURL    string // https://api.runpod.io; tests point it at a fake server
-	apiKey     string
-	httpClient http.Client
+	BaseURL string // https://api.runpod.io; tests point it at a fake server
+	apiKey  string
+	// httpClient is shared by pointer, so the app uses one client and one
+	// connection pool for every call.
+	httpClient *http.Client
 }
 
-// New returns a client for the real API.
-func New(apiKey string) Client {
+// New returns a client for the real API that sends its requests through
+// httpClient.
+func New(apiKey string, httpClient *http.Client) Client {
 	return Client{
 		BaseURL:    "https://api.runpod.io",
 		apiKey:     apiKey,
-		httpClient: http.Client{Timeout: 15 * time.Second},
+		httpClient: httpClient,
 	}
 }
 
-// Configured reports whether the client has an API key to call Runpod with.
-func (c Client) Configured() bool {
-	return c.apiKey != ""
+// StatusError is an answer from Runpod with a status other than 200 OK.
+type StatusError struct {
+	Path string
+	Code int    // for example 401 or 503
+	Text string // the status line, for example "401 Unauthorized"
 }
 
-// Balance is the account's credit, from GET /v2/billing/balance.
-type Balance struct {
-	Amount float64 `json:"balanceAmount"` // USD
-	Mode   string  `json:"billingMode"`   // PREPAID or POSTPAID
+func (e StatusError) Error() string {
+	return fmt.Sprintf("runpod %s: %s", e.Path, e.Text)
 }
 
-// Balance returns the account balance.
-func (c Client) Balance(ctx context.Context) (Balance, error) {
-	var b Balance
-	err := c.get(ctx, "/v2/billing/balance", &b)
-	return b, err
-}
-
-func (c Client) get(ctx context.Context, path string, v any) error {
+// Get sends GET path with the API key and decodes the JSON answer into v. A
+// status other than 200 OK is returned as a StatusError.
+func (c Client) Get(ctx context.Context, path string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
 	if err != nil {
 		return err
@@ -56,7 +52,7 @@ func (c Client) get(ctx context.Context, path string, v any) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("runpod %s: %s", path, resp.Status)
+		return StatusError{Path: path, Code: resp.StatusCode, Text: resp.Status}
 	}
 	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
 		return fmt.Errorf("runpod %s: %w", path, err)

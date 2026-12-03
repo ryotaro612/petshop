@@ -2,6 +2,7 @@ package runpod
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,103 +20,65 @@ func newFake(t *testing.T, status int, body string) (Client, *http.Request) {
 		w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
-	client := New("test-key")
+	client := New("test-key", server.Client())
 	client.BaseURL = server.URL
 	return client, got
 }
 
-func TestNew(t *testing.T) {
+func TestClientGet(t *testing.T) {
 	t.Parallel()
-	client := New("key")
-	if client.BaseURL != "https://api.runpod.io" {
-		t.Errorf("BaseURL = %q, want https://api.runpod.io", client.BaseURL)
-	}
-	if client.apiKey != "key" {
-		t.Errorf("apiKey = %q, want key", client.apiKey)
-	}
-	if client.httpClient.Timeout <= 0 {
-		t.Errorf("httpClient.Timeout = %v, want a timeout", client.httpClient.Timeout)
-	}
-}
 
-func TestClientConfigured(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		apiKey string
-		want   bool
-	}{
-		{name: "with a key", apiKey: "key", want: true},
-		{name: "without a key", apiKey: "", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := New(tt.apiKey).Configured(); got != tt.want {
-				t.Errorf("Configured() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
+	t.Run("sends the key and decodes the answer", func(t *testing.T) {
+		t.Parallel()
+		sut, req := newFake(t, http.StatusOK, `{"value": "ok"}`)
+		var got struct {
+			Value string `json:"value"`
+		}
 
-func TestClientBalance(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		status  int
-		body    string
-		want    Balance
-		wantErr string
-	}{
-		{
-			name:   "decodes the balance",
-			status: http.StatusOK,
-			body:   `{"balanceAmount": 42.18, "billingMode": "PREPAID"}`,
-			want:   Balance{Amount: 42.18, Mode: "PREPAID"},
-		},
-		{
-			name:    "reports a status other than 200",
-			status:  http.StatusForbidden,
-			body:    `{"title": "Forbidden"}`,
-			wantErr: "403 Forbidden",
-		},
-		{
-			name:    "reports a body that is not JSON",
-			status:  http.StatusOK,
-			body:    `not json`,
-			wantErr: "/v2/billing/balance",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			client, req := newFake(t, tt.status, tt.body)
-			got, err := client.Balance(t.Context())
-			checkRequest(t, req, "/v2/billing/balance")
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want one containing %q", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Errorf("Balance() = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
+		err := sut.Get(t.Context(), "/v2/thing", &got)
+
+		checkRequest(t, req, "/v2/thing")
+		if err != nil || got.Value != "ok" {
+			t.Errorf("Get(/v2/thing) = %q, %v; want \"ok\", nil", got.Value, err)
+		}
+	})
+
+	t.Run("returns a refusal as a StatusError with its code", func(t *testing.T) {
+		t.Parallel()
+		sut, _ := newFake(t, http.StatusForbidden, `{"title": "Forbidden"}`)
+		var v struct{}
+
+		err := sut.Get(t.Context(), "/v2/thing", &v)
+
+		status, ok := errors.AsType[StatusError](err)
+		if !ok || status.Code != http.StatusForbidden || !strings.Contains(err.Error(), "403 Forbidden") {
+			t.Errorf("Get(/v2/thing) error = %v, want a StatusError with 403", err)
+		}
+	})
+
+	t.Run("reports a body that is not JSON without a status", func(t *testing.T) {
+		t.Parallel()
+		sut, _ := newFake(t, http.StatusOK, `not json`)
+		var v struct{}
+
+		err := sut.Get(t.Context(), "/v2/thing", &v)
+
+		if _, isStatus := errors.AsType[StatusError](err); err == nil || isStatus || !strings.Contains(err.Error(), "/v2/thing") {
+			t.Errorf("Get(/v2/thing) error = %v, want a decoding error naming the path", err)
+		}
+	})
 }
 
 func TestClientUnreachable(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.NotFoundHandler())
-	client := New("test-key")
-	client.BaseURL = server.URL
+	sut := New("test-key", server.Client())
+	sut.BaseURL = server.URL
 	server.Close() // nothing listens at BaseURL anymore
-	if _, err := client.Balance(t.Context()); err == nil {
-		t.Error("Balance() succeeded against a closed server, want an error")
+	var v struct{}
+	err := sut.Get(t.Context(), "/v2/thing", &v)
+	if _, isStatus := errors.AsType[StatusError](err); err == nil || isStatus {
+		t.Errorf("Get(/v2/thing) error = %v, want a connection error without a status", err)
 	}
 }
 
