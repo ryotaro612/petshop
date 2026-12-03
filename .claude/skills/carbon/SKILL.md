@@ -52,6 +52,10 @@ After each use, add or correct entries under "Verified" and "Deviations":
 - `cds-side-nav-link` takes the `active` attribute for the current page. Datastar sets it with `data-attr:active`, which gives it a value, so tests match any value.
 - With `href`, `cds-button` renders its link inside shadow DOM, and Playwright's `GetByRole("link", Name)` does not find it. Locate it as `cds-button[href=…]` (`test/e2e_test.go`, `newSession`).
 - Playwright's CSS selectors pierce shadow DOM, so a bare `[href]` also matches the inner `<a>` of `cds-side-nav-link`. Name the element in selectors.
+- Carbon's type styles come from `@include type.type-classes()` in `web/src/theme.scss`, which emits `.cds--type-<token>` classes (for example `cds--type-heading-04`, `cds--type-body-01`); it adds about 21 KB to `carbon.css`. Carbon says to use these helpers instead of setting `font-size` or `font-weight` (https://carbondesignsystem.com/elements/typography/code/).
+- Navigation to another page uses a link, not a button (https://carbondesignsystem.com/components/link/usage/). `cds-link` with `data-on:click__prevent` navigates through Datastar, and Playwright finds it with `GetByRole("link", Name)` (`test/e2e_test.go`, `TestErrorPages`).
+- Error pages follow the empty-state pattern for error management: a title, plain words that suggest a fix, and an action, with no error code on the page (https://carbondesignsystem.com/patterns/empty-states-pattern/). The code stays in the HTTP status.
+- A link to another page in the app ends with the 16 px "arrow right" icon, and an external link with "launch"; use them consistently (https://carbondesignsystem.com/components/link/usage/, Icon indicator). Put the icon's SVG from `@carbon/icons` in `cds-link`'s `icon` slot with `aria-hidden="true"` (`errorpage/errorpage.templ`, `backToSessions`), as Carbon's own 404 page does.
 
 ## Deviations
 
@@ -60,3 +64,4 @@ UI that does not use Carbon components yet; replace it when the area is next cha
 - **Search box:** the sessions page uses a plain `<input type="search">`; Carbon has `cds-search`. `data-bind` on Carbon inputs is not verified.
 - **Step indicator:** a hand-made list; Carbon has a progress indicator (`cds-progress-indicator`).
 - **Session tiles:** hand-made; Carbon has clickable tiles (`cds-clickable-tile`).
+- **Type sizes:** page headings use the browser's default `h1`/`h2`, and `web/app.css` sets `font-size` directly (`.session-tile-name`, `.session-tile-updated`, `.billing-balance`). Use the `cds--type-*` classes instead.
