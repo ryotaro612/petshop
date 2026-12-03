@@ -16,9 +16,9 @@ import (
 // NewMux returns a handler that routes every request of the app to its
 // handler. ctx is the app's context, which ends at the shutdown deadline:
 // every request's context also ends then, so open Datastar streams stop.
-// runpodAPIKey is for the handlers that call Runpod (empty disables them),
-// and db stores the sessions and uploaded images.
-func NewMux(ctx context.Context, runpodAPIKey string, db *sqlx.DB) http.Handler {
+// client calls Runpod's API (tests point it at a fake server), and db stores
+// the sessions and uploaded images.
+func NewMux(ctx context.Context, client runpod.Client, db *sqlx.DB) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -35,7 +35,6 @@ func NewMux(ctx context.Context, runpodAPIKey string, db *sqlx.DB) http.Handler 
 	mux.Handle("POST /generate/image", NewImageUploadHandler(db))
 	mux.Handle("GET /generate/estimate", NewEstimateHandler())
 	mux.Handle("GET /images/{id}", NewImageHandler(db))
-	client := runpod.New(runpodAPIKey)
 	mux.Handle("GET /balance/amount", billing.NewBalanceHandler(client))
 	return withLifetime(ctx, errorpage.Handler(mux))
 }
