@@ -7,9 +7,9 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Support both whole-image prompt edits and mask-scoped edits.
 - Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
-- Target a loopable 56-frame sheet with 780x780 pixels per frame; allow preview and loop adjustment before packing.
-- Keep generation off the local Mac; do not assume a local GPU. Background removal with rembg and frame extraction with ffmpeg are the exceptions; both run locally as external commands, so the app needs them besides its binary.
-- Serve the whole app from one binary; nothing but the binary is needed to run it.
+- Follow `docs/requirements.md` for the sprite-sheet session workflow; it records the user's decisions (frames at the video's own rate, cell size computed per sheet, loop range chosen by the user).
+- Keep generation off the local Mac; do not assume a local GPU.
+- Serve the app from one binary; the only other programs it needs are rembg (background removal) and ffmpeg (frame extraction), run locally as external commands.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
 - Keep secrets in 1Password: `.env` holds only `op://` references and the app starts through `op run`. Never write a real key into `.env`.
 - Do not send generation requests without being asked, because Public Endpoints bill per request.
@@ -17,7 +17,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
-- Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage (a library requires it, or the value holds a lock); signal "not configured" with a zero field, not nil.
+- Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage: a library requires it, the value holds a lock, or it must be shared, like the one `*http.Client` the app uses for every outgoing call.
 - Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, which is installed with a plain venv, not uv.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
@@ -32,7 +32,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Do not commit images, videos, masks, model weights, or `.env`.
 
 ## Testing
-- Put end-to-end tests in `test/`: they serve `app.NewMux` with an empty Runpod key and a temporary database, and drive it with Chromium through playwright-go.
+- Never let a test call the real Runpod API; point the `runpod.Client` at a fake server (`httptest`), as `TestMain` in `test/` does.
 - Test behavior that one handler or function decides with a unit test; add a browser test in `test/` only for what needs a real browser, such as Datastar patching the page or Carbon elements responding.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
 - Pass `t.Context()` to code under test, not `context.Background()`, so its work is canceled when the test ends.
