@@ -2,11 +2,13 @@
 
 .DEFAULT_GOAL := help
 
-# Settings: override on the command line, e.g. make dev REMBG_DEVICE=cpu.
+# Settings: override on the command line, e.g. make dev REMBG_DEVICE=gpu.
 DATASTAR_VERSION ?= v1.0.5
 PYTHON ?= python3
 # rembg's ONNX runtime: cpu, or gpu for NVIDIA CUDA (Linux and Windows only; on macOS it installs no runtime).
-REMBG_DEVICE ?= gpu
+REMBG_DEVICE ?= cpu
+# Flags for the app in make dev and make run, e.g. make dev ARGS="-port 9000".
+ARGS ?=
 
 # Internal names, lower case by the GNU Make convention.
 venv := .venv
@@ -19,52 +21,53 @@ templ_go := $(patsubst %.templ,%_templ.go,$(wildcard app/*.templ))
 # Files the app package embeds and serves under /static/.
 assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
 
-##@ App
+##@ Development
 
-dev: $(assets) $(rembg) $(rembg_model) ## run the app with live reload on http://127.0.0.1:8790, with the secrets from .env (op run)
-	op run --env-file .env -- go tool air
+dev: $(assets) $(rembg_model) ## run the app with live reload (port 8790 unless ARGS sets -port), with the secrets from .env (op run)
+	op run --env-file .env -- go tool air -- $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
-run: build $(rembg) $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run)
-	op run --env-file .env -- ./bin/petshop
+run: build $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run)
+	op run --env-file .env -- ./bin/petshop $(ARGS)
 
 test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
 	go tool playwright install chromium
 	go test -race ./...
 
-clean: ## remove build output and downloaded assets
-	rm -rf bin app/static
+clean: ## remove everything the build generates or installs in the repository (keeps the rembg model in ~/.rembg)
+	rm -rf bin app/static $(templ_go) web/node_modules $(venv)
 
 .PHONY: dev build run test clean
 
 %_templ.go: %.templ
 	go tool templ generate -f $<
 
-##@ Assets (written to app/static/, embedded by the app package, served under /static/)
+# Assets (written to app/static/, embedded by the app package, served under /static/)
 
 # Order-only (| app/static): create the directory, but never rebuild because its timestamp changed.
 app/static:
 	mkdir -p $@
 
-app/static/datastar.js: Makefile | app/static ## download Datastar
+# Download Datastar.
+app/static/datastar.js: Makefile | app/static
 	curl -fsSL -o $@ https://cdn.jsdelivr.net/gh/starfederation/datastar@$(DATASTAR_VERSION)/bundles/datastar.js
 
-app/static/carbon.js: web/node_modules web/src/carbon.js web/src/theme.scss web/vite.config.js ## bundle the Carbon Web Components and theme imported by web/src/carbon.js
+# Bundle the Carbon Web Components and theme imported by web/src/carbon.js.
+app/static/carbon.js: web/node_modules web/src/carbon.js web/src/theme.scss web/vite.config.js
 	cd web && pnpm build
 
 # The same Vite run writes carbon.css (the theme tokens) next to carbon.js.
 app/static/carbon.css: app/static/carbon.js
 
-app/static/app.css: web/app.css | app/static ## copy the page styles
+# Copy the page styles.
+app/static/app.css: web/app.css | app/static
 	cp web/app.css $@
 
 web/node_modules: web/package.json web/pnpm-lock.yaml
 	cd web && pnpm install --frozen-lockfile
 	touch $@
-
-##@ rembg (the app runs it to remove backgrounds; make dev and make run set it up)
 
 # To change REMBG_DEVICE or upgrade rembg, delete .venv and run make dev again.
 $(rembg):
