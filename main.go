@@ -1,19 +1,27 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/ryotaro612/petshop/app"
 	"github.com/ryotaro612/petshop/db"
 )
 
+// shutdownDeadline bounds how long work in progress may continue after
+// Ctrl-C; make dev's air waits a little longer (kill_delay in .air.toml).
+const shutdownDeadline = 30 * time.Second
+
 func main() {
-	c, err := app.ParseArgs(os.Args[1:], os.Stderr)
+	c, err := app.ParseArgs(os.Args[1:], os.Getenv, os.Stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		os.Exit(0)
 	}
@@ -28,19 +36,39 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.Close()
-	slog.Info("database opened", "path", c.DBPath)
-	slog.Info("rembg", "path", c.RembgPath)
 
-	// Set by `make run` / `make dev` through op run from the 1Password reference in .env.
-	runpodAPIKey := os.Getenv("RUNPOD_API_KEY")
-	if runpodAPIKey == "" {
-		slog.Warn("RUNPOD_API_KEY is not set; Runpod features will not work")
-	}
+	// Ctrl-C or SIGTERM starts the shutdown; it does not end the app's context.
+	signaled, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	// The handlers and background jobs share appCtx. It ends only at the
+	// shutdown deadline, so work in progress can finish first.
+	appCtx, cancelApp := context.WithCancel(context.Background())
+	defer cancelApp()
+	jobs := app.NewJobs(appCtx)
 
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
+	server := &http.Server{Addr: addr, Handler: app.NewMux(appCtx, jobs, c.RunpodAPIKey, db)}
+	served := make(chan error, 1)
+	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)
-	if err := http.ListenAndServe(addr, app.NewMux(runpodAPIKey, db)); err != nil {
+	select {
+	case err := <-served:
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
+	case <-signaled.Done():
+	}
+	// A second Ctrl-C now stops the app at once.
+	stopSignals()
+
+	// Stop accepting connections, and let requests and jobs in progress
+	// finish until the deadline; then cancel what is left.
+	slog.Info("shutting down", "deadline", shutdownDeadline.String())
+	deadline, cancel := context.WithTimeout(context.Background(), shutdownDeadline)
+	defer cancel()
+	if err := server.Shutdown(deadline); err != nil {
+		slog.Warn("requests still running at the deadline are canceled", "err", err)
+	}
+	if !jobs.Wait(deadline) {
+		slog.Warn("background jobs still running at the deadline are canceled")
 	}
 }
