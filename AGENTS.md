@@ -10,7 +10,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Target a loopable 56-frame sheet with 780x780 pixels per frame; allow preview and loop adjustment before packing.
 - Keep generation off the local Mac; do not assume a local GPU. Background removal with rembg and frame extraction with ffmpeg are the exceptions; both run locally as external commands, so the app needs them besides its binary.
 - Serve the whole app from one binary; nothing but the binary is needed to run it.
-- Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
+- Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
 - Keep secrets in 1Password: `.env` holds only `op://` references and the app starts through `op run`. Never write a real key into `.env`.
 - Do not send generation requests without being asked, because Public Endpoints bill per request.
 - Offer only video models whose safety checker can be turned off (`enable_safety_checker`) and that the user has tried with a real request; so far only WAN 2.5. A clip of 2 s or longer is fine, because clips are trimmed afterwards.
