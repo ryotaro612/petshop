@@ -8,7 +8,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
 - Target a loopable 56-frame sheet with 780x780 pixels per frame; allow preview and loop adjustment before packing.
-- Keep generation off the local Mac; do not assume a local GPU. Background removal with rembg is the exception and runs locally on the CPU, because rembg cannot use a Mac's GPU.
+- Keep generation off the local Mac; do not assume a local GPU. Background removal with rembg is the exception and runs locally.
 - Serve the whole app from one binary; nothing but the binary is needed to run it.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
 - Keep secrets in 1Password: `.env` holds only `op://` references and the app starts through `op run`. Never write a real key into `.env`.
@@ -18,9 +18,10 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
 - Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage (a library requires it, or the value holds a lock); signal "not configured" with a zero field, not nil.
-- Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, installed in `.venv` with a plain venv; the app runs it as a command whose path it takes as a flag.
+- Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, which is installed with a plain venv, not uv.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
+- In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
 - Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide. A presigned Cloudflare R2 URL worked with WAN 2.5; uploads stay in SQLite until this is built into the app.
 - Document any temporary limitation in `README.local.md`.
