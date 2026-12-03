@@ -2,8 +2,10 @@
 
 Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the ones that apply to this schema; the chapter name is in parentheses.
 
+- Comment each table and column inside `CREATE TABLE` with at most two lines, preferably one.
 - Never edit a migration that has been committed or applied; add a new numbered `up` and `down` pair, because databases that already ran the old file will not run it again.
 - Name a primary key after its table (`image_id`, not `id`), so joins and foreign keys read clearly (ID Required).
+- Generate keys in Go as UUIDv7 text, because SQLite has no UUID type and version 7's time order appends new rows to the primary-key index.
 - Declare a `FOREIGN KEY` for every reference to another table (Keyless Entry). SQLite enforces them only when each connection sets `PRAGMA foreign_keys = ON`; `db.Open` does not yet, so enable it there (`_pragma=foreign_keys(1)` in the DSN) with the first foreign key.
 - Store one value per column: no comma-separated lists (Jaywalking) and no numbered columns such as `tag1`, `tag2` (Multicolumn Attributes); use a dependent table instead.
 - Give each attribute its own typed column instead of generic attribute-name and value rows (Entity-Attribute-Value).
