@@ -21,6 +21,10 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, which is installed with a plain venv, not uv.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
+- Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
+- Answer Datastar requests through the Datastar Go SDK (`datastar.NewSSE` and its `PatchElementTempl`, `RemoveElementByID`, `ExecuteScript`), not plain HTML, because later steps stream progress over one response. Only a full page load answers with plain HTML.
+- Read form values and uploads before `datastar.NewSSE`, because it starts the response; `datastar.ReadSignals` reads signals only from a GET query or a JSON body, not from a form post.
+- Run work that outlives a request (rembg, ffmpeg, Runpod polling) with `app.Jobs`, whose context lasts until the shutdown deadline; `r.Context()` ends when the handler returns. Start external commands with `exec.CommandContext`, and keep each job resumable from the database, because the deadline cancels what is still running.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
 - Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide. A presigned Cloudflare R2 URL worked with WAN 2.5; uploads stay in SQLite until this is built into the app.
