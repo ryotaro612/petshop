@@ -17,7 +17,7 @@ rembg := $(venv)/bin/rembg
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
 rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
 # Go code that templ generates next to each .templ file.
-templ_go := $(patsubst %.templ,%_templ.go,$(wildcard app/*.templ))
+templ_go := $(patsubst %.templ,%_templ.go,$(wildcard */*.templ))
 # Files the app package embeds and serves under /static/.
 assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
 
