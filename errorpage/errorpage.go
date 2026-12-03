@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/a-h/templ"
+	"github.com/ryotaro612/petshop/layout"
+	"github.com/starfederation/datastar-go/datastar"
 )
 
 // Page returns the title and body for an error status: the 5xx page for
@@ -26,10 +28,24 @@ func Page(status int) (string, templ.Component) {
 	}
 }
 
+// Serve answers with the error page for status. A normal request gets the
+// whole layout with the status code. A Datastar request gets the page in
+// #main through the event stream, with status 200, because Datastar applies
+// only successful responses.
+func Serve(w http.ResponseWriter, r *http.Request, status int) {
+	title, body := Page(status)
+	if layout.IsDatastarRequest(r) {
+		datastar.NewSSE(w, r).PatchElementTempl(layout.Content(title, body))
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	layout.Page(r.URL.Path, title, body).Render(r.Context(), w)
+}
+
 // Handler wraps mux: it answers the requests mux cannot route (404, or 405
-// with the Allow header) and handler panics (500) by calling serve with the
-// status, so the caller places the page in its own layout.
-func Handler(mux *http.ServeMux, serve func(w http.ResponseWriter, r *http.Request, status int)) http.Handler {
+// with the Allow header) and handler panics (500) with the error pages.
+func Handler(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			v := recover()
@@ -40,7 +56,7 @@ func Handler(mux *http.ServeMux, serve func(w http.ResponseWriter, r *http.Reque
 				panic(v)
 			}
 			slog.Error("handler panicked", "panic", v, "method", r.Method, "path", r.URL.Path)
-			serve(w, r, http.StatusInternalServerError)
+			Serve(w, r, http.StatusInternalServerError)
 		}()
 		// An empty pattern means no route applies (404, or 405 for another method);
 		// the mux's own handler tells which, and the Allow header, via a probe.
@@ -50,7 +66,7 @@ func Handler(mux *http.ServeMux, serve func(w http.ResponseWriter, r *http.Reque
 			if allow := probe.header.Get("Allow"); allow != "" {
 				w.Header().Set("Allow", allow)
 			}
-			serve(w, r, probe.status)
+			Serve(w, r, probe.status)
 			return
 		}
 		mux.ServeHTTP(w, r)

@@ -1,0 +1,64 @@
+// Package layout is the page shell that every page is drawn in: the header,
+// the sidebar, #title and #main, and the Datastar navigation between pages.
+package layout
+
+// Page is sent once, on the first request for a page. Its sidebar links
+// navigate with Datastar: they push the URL and request the same path again,
+// which answers with Content only, and Datastar swaps #title and #main by id.
+// $path marks the highlighted link; popstate handles the back button.
+templ Page(path, title string, body templ.Component) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			@pageTitle(title)
+			<link rel="stylesheet" href="/static/carbon.css"/>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script type="module" src="/static/carbon.js"></script>
+			<script type="module" src="/static/datastar.js"></script>
+		</head>
+		<body data-signals:path={ "'" + path + "'" } data-on:popstate__window="$path = location.pathname; @get($path)">
+			<cds-header aria-label="Petshop">
+				<cds-header-menu-button button-label-active="Close menu" button-label-inactive="Open menu">
+                </cds-header-menu-button>
+				<cds-header-name href="/" prefix="">Petshop</cds-header-name>
+				<cds-side-nav aria-label="Side navigation">
+					<cds-side-nav-items>
+						// Video Generation stays highlighted inside a session.
+						@navLink("/", "Video Generation", "$path == '/' || $path.startsWith('/sessions/')")
+						@navLink("/balance", "Balance", "$path == '/balance'")
+					</cds-side-nav-items>
+				</cds-side-nav>
+			</cds-header>
+			@pageMain(body)
+		</body>
+	</html>
+}
+
+// navLink is a sidebar entry; active is the Datastar expression that is true
+// while it should be highlighted.
+templ navLink(href, label, active string) {
+	<cds-side-nav-link
+		href={ href }
+		data-attr:active={ active }
+		data-on:click__prevent={ Navigate(href) }
+	>{ label }</cds-side-nav-link>
+}
+
+templ pageTitle(title string) {
+	<title id="title">{ title } | Petshop</title>
+}
+
+templ pageMain(body templ.Component) {
+	<main id="main">
+		@body
+	</main>
+}
+
+// Content is the answer to Datastar's navigation request: the elements that
+// change between pages.
+templ Content(title string, body templ.Component) {
+	@pageTitle(title)
+	@pageMain(body)
+}

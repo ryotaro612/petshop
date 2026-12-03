@@ -3,16 +3,9 @@ package errorpage
 import (
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 )
-
-// servePage stands in for the app's error page, writing only the status.
-func servePage(w http.ResponseWriter, _ *http.Request, status int) {
-	w.WriteHeader(status)
-	w.Write([]byte("served: " + strconv.Itoa(status)))
-}
 
 func TestPage(t *testing.T) {
 	t.Parallel()
@@ -41,41 +34,66 @@ func TestPage(t *testing.T) {
 	}
 }
 
-func TestHandler(t *testing.T) {
+func TestServe(t *testing.T) {
 	t.Parallel()
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /known", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("routed")) })
 	tests := []struct {
 		name       string
-		method     string
-		path       string
+		datastar   bool
 		wantStatus int
-		wantBody   string
-		wantAllow  string
+		want       []string
 	}{
-		{name: "passes a routed request to the mux", method: http.MethodGet, path: "/known", wantStatus: http.StatusOK, wantBody: "routed"},
-		{name: "serves 404 for an unknown path", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound, wantBody: "served: 404"},
-		{name: "serves 405 with Allow for a wrong method", method: http.MethodPost, path: "/known", wantStatus: http.StatusMethodNotAllowed, wantBody: "served: 405", wantAllow: "GET, HEAD"},
+		{name: "a page load gets the whole layout with the status", wantStatus: http.StatusNotFound,
+			want: []string{"<!doctype html>", "<title id=\"title\">Page not found | Petshop</title>", "Page not found"}},
+		{name: "a Datastar request gets #main with 200, which Datastar applies", datastar: true, wantStatus: http.StatusOK,
+			want: []string{"event: datastar-patch-elements", `id="main"`, "Page not found"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			req := httptest.NewRequest(http.MethodGet, "/nope", nil).WithContext(t.Context())
+			if tt.datastar {
+				req.Header.Set("Datastar-Request", "true")
+			}
 			rec := httptest.NewRecorder()
-			Handler(mux, servePage).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil).WithContext(t.Context()))
-			if rec.Code != tt.wantStatus || rec.Body.String() != tt.wantBody || rec.Header().Get("Allow") != tt.wantAllow {
-				t.Errorf("got %d %q Allow=%q, want %d %q Allow=%q", rec.Code, rec.Body.String(), rec.Header().Get("Allow"), tt.wantStatus, tt.wantBody, tt.wantAllow)
+			Serve(rec, req, http.StatusNotFound)
+			if rec.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(rec.Body.String(), want) {
+					t.Errorf("body is missing %q:\n%s", want, rec.Body.String())
+				}
 			}
 		})
 	}
 }
 
-func TestErrorPageOnPanic(t *testing.T) {
+func TestHandler(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /known", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("routed")) })
 	mux.HandleFunc("GET /boom", func(http.ResponseWriter, *http.Request) { panic("boom") })
-	rec := httptest.NewRecorder()
-	Handler(mux, servePage).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/boom", nil).WithContext(t.Context()))
-	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "served: 500") {
-		t.Errorf("status = %d, body:\n%s\nwant the 5xx page", rec.Code, rec.Body.String())
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		wantStatus int
+		want       string
+		wantAllow  string
+	}{
+		{name: "passes a routed request to the mux", method: http.MethodGet, path: "/known", wantStatus: http.StatusOK, want: "routed"},
+		{name: "serves the 404 page for an unknown path", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound, want: "Page not found"},
+		{name: "serves the 405 page with Allow for a wrong method", method: http.MethodPost, path: "/known", wantStatus: http.StatusMethodNotAllowed, want: "Method not allowed", wantAllow: "GET, HEAD"},
+		{name: "serves the 5xx page when a handler panics", method: http.MethodGet, path: "/boom", wantStatus: http.StatusInternalServerError, want: "Something went wrong"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+			Handler(mux).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil).WithContext(t.Context()))
+			if rec.Code != tt.wantStatus || !strings.Contains(rec.Body.String(), tt.want) || rec.Header().Get("Allow") != tt.wantAllow {
+				t.Errorf("got %d Allow=%q, body:\n%s\nwant %d with %q, Allow=%q", rec.Code, rec.Header().Get("Allow"), rec.Body.String(), tt.wantStatus, tt.want, tt.wantAllow)
+			}
+		})
 	}
 }
