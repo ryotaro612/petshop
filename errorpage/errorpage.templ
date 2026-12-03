@@ -1,0 +1,36 @@
+// Package errorpage renders the 4xx and 5xx pages, and answers the requests
+// a mux cannot route, and handler panics, with them.
+package errorpage
+
+// clientErrorBody is the 4xx page. It follows Carbon's empty state for error
+// management: a title, plain words that suggest a fix, and a link onward; no
+// status code, which stays in the HTTP response.
+templ clientErrorBody(heading, text string) {
+	<div class="error-page">
+		<h1 class="cds--type-heading-04">{ heading }</h1>
+		<p class="cds--type-body-01">{ text }</p>
+		@backToSessions()
+	</div>
+}
+
+// serverErrorBody is the 5xx page: the app failed; the cause is in its log.
+templ serverErrorBody() {
+	<div class="error-page">
+		<h1 class="cds--type-heading-04">Something went wrong</h1>
+		<p class="cds--type-body-01">The app could not complete the request. Try again, or go back; the details are in the server log.</p>
+		@backToSessions()
+	</div>
+}
+
+// backToSessions is a standalone link, because it navigates to another page,
+// with Carbon's arrow-right icon (@carbon/icons arrow--right/16), which Carbon
+// uses for links within the app.
+templ backToSessions() {
+	// The expression is app's navigate("/"), which this package cannot import.
+	<cds-link href="/" data-on:click__prevent="$path = '/'; history.pushState(null, '', $path); @get($path)">
+		Back to Video Generation
+		<svg slot="icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+			<path d="M9.3 3.7 13.1 7.5 1 7.5 1 8.5 13.1 8.5 9.3 12.3 10 13 15 8 10 3z"></path>
+		</svg>
+	</cds-link>
+}
