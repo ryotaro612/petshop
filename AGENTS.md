@@ -24,7 +24,6 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
 - Answer Datastar requests through the Datastar Go SDK (`datastar.NewSSE` and its `PatchElementTempl`, `RemoveElementByID`, `ExecuteScript`), not plain HTML, because later steps stream progress over one response. Only a full page load answers with plain HTML.
 - Read form values and uploads before `datastar.NewSSE`, because it starts the response; `datastar.ReadSignals` reads signals only from a GET query or a JSON body, not from a form post.
-- Run work that outlives a request (rembg, ffmpeg, Runpod polling) with `app.Jobs`, whose context lasts until the shutdown deadline; `r.Context()` ends when the handler returns. Start external commands with `exec.CommandContext`, and keep each job resumable from the database, because the deadline cancels what is still running.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
 - Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide. A presigned Cloudflare R2 URL worked with WAN 2.5; uploads stay in SQLite until this is built into the app.
@@ -33,6 +32,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 
 ## Testing
 - Put end-to-end tests in `test/`: they serve `app.NewMux` with an empty Runpod key and a temporary database, and drive it with Chromium through playwright-go.
+- Test behavior that one handler or function decides with a unit test; add a browser test in `test/` only for what needs a real browser, such as Datastar patching the page or Carbon elements responding.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
 - Pass `t.Context()` to code under test, not `context.Background()`, so its work is canceled when the test ends.
 - Keep code under test free of process-wide state so it can run in parallel: use `flag.NewFlagSet`, take an `io.Writer` for output, and leave `slog.SetDefault`, `os.Exit` and environment reads to `main`. Pass values in as arguments instead of using `t.Setenv` or `t.Chdir`, which parallel tests cannot use.
