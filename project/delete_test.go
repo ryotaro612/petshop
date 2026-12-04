@@ -19,7 +19,7 @@ func TestProjectDelete(t *testing.T) {
 			t.Errorf("DELETE /projects/%s: body is missing %q, want Datastar to remove the tile:\n%s", id, want, body)
 		}
 	}
-	if tiles := list(t, db, ""); strings.Contains(tiles, id) {
+	if tiles := search(t, db, ""); strings.Contains(tiles, id) {
 		t.Errorf("GET /projects after the delete: body = %s, want no tile for %s", tiles, id)
 	}
 }
