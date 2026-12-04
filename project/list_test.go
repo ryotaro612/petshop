@@ -6,12 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/db/dbtest"
 )
 
 // serve sends one request through a mux with the project routes, as the app
@@ -54,7 +53,7 @@ func list(t *testing.T, db *sqlx.DB, q string) string {
 
 func TestProjectList(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	older := create(t, db, "Alice idle")
 	newer := create(t, db, "Bob 100%_wave")
 	// Make the order depend on updated_at, not on creation order.
@@ -100,7 +99,7 @@ func TestProjectList(t *testing.T) {
 
 func TestProjectListPage(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	id := create(t, db, "On the first load")
 
 	body := serve(t, db, http.MethodGet, "/", "").Body.String()
@@ -111,15 +110,4 @@ func TestProjectListPage(t *testing.T) {
 	if strings.Contains(body, "Loading") {
 		t.Errorf("GET / shows a loading state, want the tiles at once:\n%s", body)
 	}
-}
-
-// testDB opens a database in a temporary file that is closed after the test.
-func testDB(t *testing.T) *sqlx.DB {
-	t.Helper()
-	conn, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	return conn
 }

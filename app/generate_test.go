@@ -9,13 +9,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/jmoiron/sqlx"
-	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/db/dbtest"
 )
 
 func TestNewEstimateHandler(t *testing.T) {
@@ -49,16 +47,6 @@ func TestNewEstimateHandler(t *testing.T) {
 			}
 		})
 	}
-}
-
-func testDB(t *testing.T) *sqlx.DB {
-	t.Helper()
-	db, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return db
 }
 
 func pngBytes(t *testing.T) []byte {
@@ -95,7 +83,7 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("stores a PNG and serves it back", func(t *testing.T) {
 		t.Parallel()
-		db := testDB(t)
+		db := dbtest.Open(t)
 		data := pngBytes(t)
 		body := upload(t, NewImageUploadHandler(db), "girl.png", data)
 		m := regexp.MustCompile(`src="/images/([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"`).FindStringSubmatch(body)
@@ -115,7 +103,7 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("rejects a file that is not an image", func(t *testing.T) {
 		t.Parallel()
-		body := upload(t, NewImageUploadHandler(testDB(t)), "notes.txt", []byte("hello"))
+		body := upload(t, NewImageUploadHandler(dbtest.Open(t)), "notes.txt", []byte("hello"))
 		if !strings.Contains(body, "Choose a PNG, JPEG or WebP image") || strings.Contains(body, "<img") {
 			t.Errorf("POST /generate/image with notes.txt: body = %s, want the format message and no preview", body)
 		}
@@ -126,7 +114,7 @@ func TestImageUpload(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/images/missing", nil).WithContext(t.Context())
 		req.SetPathValue("id", "missing")
-		sut := NewImageHandler(testDB(t))
+		sut := NewImageHandler(dbtest.Open(t))
 		sut.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("GET /images/missing = %d, want 404", rec.Code)

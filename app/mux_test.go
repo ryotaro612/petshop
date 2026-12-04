@@ -4,11 +4,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/db/dbtest"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
@@ -19,12 +18,7 @@ func TestNewMux(t *testing.T) {
 	t.Cleanup(fake.Close)
 	client := runpod.New("test-key", fake.Client())
 	client.BaseURL = fake.URL
-	conn, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	sut := NewMux(client, conn, slog.New(slog.DiscardHandler))
+	sut := NewMux(client, dbtest.Open(t), slog.New(slog.DiscardHandler))
 
 	tests := []struct {
 		name            string

@@ -5,12 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/db/dbtest"
 	"github.com/ryotaro612/petshop/project"
 )
 
@@ -57,7 +56,7 @@ func TestCreate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			body := serve(t, testDB(t), http.MethodPost, "/projects", tt.form).Body.String()
+			body := serve(t, dbtest.Open(t), http.MethodPost, "/projects", tt.form).Body.String()
 			if tt.wantProblem != "" {
 				if !strings.Contains(body, tt.wantProblem) || strings.Contains(body, `id="main"`) {
 					t.Errorf("POST /projects with %s: body = %s, want the form with %q", tt.form, body, tt.wantProblem)
@@ -78,7 +77,7 @@ func TestRename(t *testing.T) {
 
 	t.Run("saves a new name", func(t *testing.T) {
 		t.Parallel()
-		db := testDB(t)
+		db := dbtest.Open(t)
 		id := create(t, db, "Alice idle")
 
 		body := serve(t, db, http.MethodPost, "/projects/"+id+"/name", "name=Alice+wave").Body.String()
@@ -93,7 +92,7 @@ func TestRename(t *testing.T) {
 
 	t.Run("rejects an empty name", func(t *testing.T) {
 		t.Parallel()
-		db := testDB(t)
+		db := dbtest.Open(t)
 		id := create(t, db, "Alice idle")
 
 		body := serve(t, db, http.MethodPost, "/projects/"+id+"/name", "name=").Body.String()
@@ -106,7 +105,7 @@ func TestRename(t *testing.T) {
 
 func TestPageNotFound(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	for _, path := range []string{"/projects/not-a-uuid", "/projects/0193a7c0-0000-7000-8000-000000000000"} {
 		if rec := serve(t, db, http.MethodGet, path, ""); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", path, rec.Code)
@@ -116,7 +115,7 @@ func TestPageNotFound(t *testing.T) {
 
 func TestPageStoreFailure(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	id := create(t, db, "Alice idle")
 	// A closed database makes the store fail with an error other than ErrNotFound.
 	db.Close()
@@ -126,15 +125,4 @@ func TestPageStoreFailure(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("GET /projects/%s with the database closed = %d, want 500", id, rec.Code)
 	}
-}
-
-// testDB opens a database in a temporary file that is closed after the test.
-func testDB(t *testing.T) *sqlx.DB {
-	t.Helper()
-	conn, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	return conn
 }

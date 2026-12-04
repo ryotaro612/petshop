@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/ryotaro612/petshop/db/dbtest"
 )
 
 func TestProjectDelete(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	id := create(t, db, "Alice idle")
 
 	body := serve(t, db, http.MethodDelete, "/projects/"+id, "").Body.String()
@@ -24,7 +26,7 @@ func TestProjectDelete(t *testing.T) {
 
 func TestProjectDeleteNotFound(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	path := "/projects/0193a7c0-0000-7000-8000-000000000000"
 
 	rec := serve(t, db, http.MethodDelete, path, "")
@@ -36,7 +38,7 @@ func TestProjectDeleteNotFound(t *testing.T) {
 
 func TestProjectDeleteStoreFailure(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
+	db := dbtest.Open(t)
 	id := create(t, db, "Alice idle")
 	// A closed database makes the store fail with an error other than ErrNotFound.
 	db.Close()
