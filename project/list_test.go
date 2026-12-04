@@ -129,6 +129,32 @@ func TestProjectDelete(t *testing.T) {
 	}
 }
 
+func TestProjectDeleteNotFound(t *testing.T) {
+	t.Parallel()
+	db := testDB(t)
+	path := "/projects/0193a7c0-0000-7000-8000-000000000000"
+
+	rec := serve(t, db, http.MethodDelete, path, "")
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("DELETE %s = %d, want 404", path, rec.Code)
+	}
+}
+
+func TestProjectDeleteStoreFailure(t *testing.T) {
+	t.Parallel()
+	db := testDB(t)
+	id := create(t, db, "Alice idle")
+	// A closed database makes the store fail with an error other than ErrNotFound.
+	db.Close()
+
+	rec := serve(t, db, http.MethodDelete, "/projects/"+id, "")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("DELETE /projects/%s with the database closed = %d, want 500", id, rec.Code)
+	}
+}
+
 // testDB opens a database in a temporary file that is closed after the test.
 func testDB(t *testing.T) *sqlx.DB {
 	t.Helper()

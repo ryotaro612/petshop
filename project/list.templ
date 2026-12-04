@@ -24,38 +24,6 @@ templ projectsBody(tiles templ.Component) {
 	@deleteModal()
 }
 
-// deleteModal confirms deleting the project a tile's menu picked: a danger
-// modal that names the project and what goes with it. Focus starts on Cancel,
-// as Carbon does for a danger modal, so Enter does not delete.
-templ deleteModal() {
-	<cds-modal
-		id="delete-project-modal"
-		data-signals="{deleteId: '', deleteName: '', deleteOpen: false, deleteError: ''}"
-		data-attr:open="$deleteOpen"
-		data-on:cds-modal-closed="$deleteOpen = false"
-	>
-		<cds-modal-header>
-			<cds-modal-close-button></cds-modal-close-button>
-			<cds-modal-label data-text="$deleteName"></cds-modal-label>
-			<cds-modal-heading>Delete project</cds-modal-heading>
-		</cds-modal-header>
-		<cds-modal-body>
-			<p>Deleting the project also deletes the images, videos and sprite sheets made in it. This cannot be undone.</p>
-			<cds-inline-notification
-				kind="error"
-				hide-close-button
-				title="Could not delete the project"
-				data-show="$deleteError != ''"
-				data-attr:subtitle="$deleteError"
-			></cds-inline-notification>
-		</cds-modal-body>
-		<cds-modal-footer>
-			<cds-modal-footer-button kind="secondary" data-modal-close data-modal-primary-focus>Cancel</cds-modal-footer-button>
-			<cds-modal-footer-button kind="danger" data-on:click="@delete('/projects/' + $deleteId)">Delete</cds-modal-footer-button>
-		</cds-modal-footer>
-	</cds-modal>
-}
-
 templ projectTiles(projects []Project, query string) {
 	<div id="projects" class="project-tiles">
 		if len(projects) == 0 && query == "" {
