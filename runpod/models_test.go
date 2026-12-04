@@ -9,23 +9,23 @@ import (
 func TestModels(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
-	for _, m := range Models() {
-		t.Run(m.Slug, func(t *testing.T) {
+	for _, sut := range Models() {
+		t.Run(sut.Slug, func(t *testing.T) {
 			t.Parallel()
-			ds := m.Durations()
+			ds := sut.Durations()
 			if len(ds) == 0 || !slices.IsSorted(ds) {
-				t.Errorf("Durations() = %v, want a non-empty ascending list", ds)
+				t.Errorf("%s: Durations() = %v, want a non-empty ascending list", sut.Slug, ds)
 			}
 			for _, d := range ds {
-				if p, ok := m.Price(d); !ok || p <= 0 {
-					t.Errorf("Price(%d) = %v, %v; want a positive price", d, p, ok)
+				if p, ok := sut.Price(d); !ok || p <= 0 {
+					t.Errorf("%s: Price(%d) = %v, %v; want a positive price", sut.Slug, d, p, ok)
 				}
 			}
 		})
-		if seen[m.Slug] {
-			t.Errorf("slug %q listed twice", m.Slug)
+		if seen[sut.Slug] {
+			t.Errorf("Models() lists slug %q twice", sut.Slug)
 		}
-		seen[m.Slug] = true
+		seen[sut.Slug] = true
 	}
 }
 
@@ -45,13 +45,13 @@ func TestModelPrice(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			m, ok := ModelBySlug(tt.slug)
+			sut, ok := ModelBySlug(tt.slug)
 			if !ok {
 				t.Fatalf("ModelBySlug(%q) found nothing", tt.slug)
 			}
-			got, ok := m.Price(tt.seconds)
+			got, ok := sut.Price(tt.seconds)
 			if ok != tt.wantOK || math.Abs(got-tt.want) > 1e-9 {
-				t.Errorf("Price(%d) = %v, %v; want %v, %v", tt.seconds, got, ok, tt.want, tt.wantOK)
+				t.Errorf("%s: Price(%d) = %v, %v; want %v, %v", tt.slug, tt.seconds, got, ok, tt.want, tt.wantOK)
 			}
 		})
 	}

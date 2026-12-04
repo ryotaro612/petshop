@@ -4,8 +4,8 @@
 package test
 
 import (
-	"context"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -16,6 +16,7 @@ import (
 	"github.com/mxschmitt/playwright-go"
 	"github.com/ryotaro612/petshop/app"
 	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/runpod"
 )
 
 var (
@@ -44,10 +45,17 @@ func run(m *testing.M) int {
 	}
 	defer db.Close()
 	// No Runpod key: the tests must never send paid requests.
+	// A fake Runpod answers the balance, so the tests never call the real API.
+	fakeRunpod := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"balanceAmount": 42.18, "billingMode": "PREPAID"}`))
+	}))
+	defer fakeRunpod.Close()
+	client := runpod.New("test-key", fakeRunpod.Client())
+	client.BaseURL = fakeRunpod.URL
 	// TestMain has no t.Context(); the server lives until run returns.
-	server := httptest.NewServer(app.NewMux(context.Background(), "", db))
-	defer server.Close()
-	baseURL = server.URL
+	sut := httptest.NewServer(app.NewMux(client, db))
+	defer sut.Close()
+	baseURL = sut.URL
 
 	pw, err := playwright.Run(&playwright.RunOptions{SkipInstallBrowsers: true})
 	if err != nil {
@@ -213,8 +221,8 @@ func TestBalance(t *testing.T) {
 			t.Parallel()
 			page, base := newPage(t)
 			tt.open(t, page, base)
-			// The tests run without a Runpod key, so the loaded fragment asks for one.
-			if err := expect.Locator(page.Locator("#balance")).ToContainText("Set RUNPOD_API_KEY"); err != nil {
+			// The fake Runpod in TestMain answers $42.18.
+			if err := expect.Locator(page.Locator("#balance")).ToContainText("$42.18"); err != nil {
 				t.Error(err)
 			}
 		})

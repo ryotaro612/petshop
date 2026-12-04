@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/ryotaro612/petshop/runpod"
 )
 
 // serve sends one request through a mux with the session routes.
@@ -20,7 +21,8 @@ func serve(t *testing.T, db *sqlx.DB, method, target, form string) *httptest.Res
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	rec := httptest.NewRecorder()
-	NewMux(t.Context(), "", db).ServeHTTP(rec, req)
+	sut := NewMux(runpod.Client{}, db)
+	sut.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -65,13 +67,13 @@ func TestSessionCreate(t *testing.T) {
 			body := serve(t, db, http.MethodPost, "/sessions", tt.form).Body.String()
 			if tt.wantProblem != "" {
 				if !strings.Contains(body, tt.wantProblem) || strings.Contains(body, `id="main"`) {
-					t.Errorf("body = %s, want the form with %q", body, tt.wantProblem)
+					t.Errorf("POST /sessions with %s: body = %s, want the form with %q", tt.form, body, tt.wantProblem)
 				}
 				return
 			}
 			for _, want := range []string{`<title id="title">Alice idle | Petshop</title>`, `id="main"`, "history.pushState"} {
 				if !strings.Contains(body, want) {
-					t.Errorf("body is missing %q:\n%s", want, body)
+					t.Errorf("POST /sessions with %s: body is missing %q:\n%s", tt.form, want, body)
 				}
 			}
 		})
@@ -107,16 +109,17 @@ func TestSessionList(t *testing.T) {
 			for _, want := range tt.want {
 				i := strings.Index(body, want)
 				if i < 0 {
-					t.Fatalf("body is missing %q:\n%s", want, body)
+					t.Errorf("GET /sessions with q=%q: body is missing %q:\n%s", tt.q, want, body)
+					continue
 				}
 				if i < last {
-					t.Errorf("%q appears out of order:\n%s", want, body)
+					t.Errorf("GET /sessions with q=%q: %q appears out of order:\n%s", tt.q, want, body)
 				}
 				last = i
 			}
 			for _, absent := range tt.absent {
 				if strings.Contains(body, absent) {
-					t.Errorf("body has %q, want it filtered out:\n%s", absent, body)
+					t.Errorf("GET /sessions with q=%q: body has %q, want it filtered out:\n%s", tt.q, absent, body)
 				}
 			}
 		})
@@ -125,19 +128,33 @@ func TestSessionList(t *testing.T) {
 
 func TestSessionRename(t *testing.T) {
 	t.Parallel()
-	db := testDB(t)
-	id := create(t, db, "Alice idle")
 
-	body := serve(t, db, http.MethodPost, "/sessions/"+id+"/name", "name=Alice+wave").Body.String()
-	if !strings.Contains(body, "Alice wave | Petshop") || !strings.Contains(body, "Saved.") {
-		t.Errorf("rename answered:\n%s", body)
-	}
-	if page := serve(t, db, http.MethodGet, "/sessions/"+id, "").Body.String(); !strings.Contains(page, "Alice wave") {
-		t.Errorf("the session page still shows the old name:\n%s", page)
-	}
-	if body := serve(t, db, http.MethodPost, "/sessions/"+id+"/name", "name=").Body.String(); !strings.Contains(body, "Enter a name.") {
-		t.Errorf("an empty rename answered:\n%s", body)
-	}
+	t.Run("saves a new name", func(t *testing.T) {
+		t.Parallel()
+		db := testDB(t)
+		id := create(t, db, "Alice idle")
+
+		body := serve(t, db, http.MethodPost, "/sessions/"+id+"/name", "name=Alice+wave").Body.String()
+
+		if !strings.Contains(body, "Alice wave | Petshop") || !strings.Contains(body, "Saved.") {
+			t.Errorf("POST /sessions/%s/name with name=Alice wave: body = %s, want the new title and \"Saved.\"", id, body)
+		}
+		if page := serve(t, db, http.MethodGet, "/sessions/"+id, "").Body.String(); !strings.Contains(page, "Alice wave") {
+			t.Errorf("GET /sessions/%s after the rename: page = %s, want it to show \"Alice wave\"", id, page)
+		}
+	})
+
+	t.Run("rejects an empty name", func(t *testing.T) {
+		t.Parallel()
+		db := testDB(t)
+		id := create(t, db, "Alice idle")
+
+		body := serve(t, db, http.MethodPost, "/sessions/"+id+"/name", "name=").Body.String()
+
+		if !strings.Contains(body, "Enter a name.") {
+			t.Errorf("POST /sessions/%s/name with an empty name: body = %s, want \"Enter a name.\"", id, body)
+		}
+	})
 }
 
 func TestSessionDelete(t *testing.T) {
@@ -148,11 +165,11 @@ func TestSessionDelete(t *testing.T) {
 	body := serve(t, db, http.MethodDelete, "/sessions/"+id, "").Body.String()
 	for _, want := range []string{"data: selector #session-" + id, "data: mode remove"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("body is missing %q, want Datastar to remove the tile:\n%s", want, body)
+			t.Errorf("DELETE /sessions/%s: body is missing %q, want Datastar to remove the tile:\n%s", id, want, body)
 		}
 	}
 	if rec := serve(t, db, http.MethodGet, "/sessions/"+id, ""); rec.Code != http.StatusNotFound {
-		t.Errorf("GET after delete = %d, want 404", rec.Code)
+		t.Errorf("GET /sessions/%s after the delete = %d, want 404", id, rec.Code)
 	}
 }
 
