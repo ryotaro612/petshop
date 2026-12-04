@@ -24,6 +24,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
 - Answer Datastar requests through the Datastar Go SDK (`datastar.NewSSE` and its `PatchElementTempl`, `RemoveElementByID`, `ExecuteScript`), not plain HTML, because later steps stream progress over one response. Only a full page load answers with plain HTML.
 - Read form values and uploads before `datastar.NewSSE`, because it starts the response; `datastar.ReadSignals` reads signals only from a GET query or a JSON body, not from a form post.
+- Shut down gracefully: stop accepting, let requests in progress finish until the deadline, then exit. Once a response or job runs long (step 3's progress streams), derive request contexts from an app context with `http.Server`'s `BaseContext` and cancel it after the deadline; do not add this before something long-running exists.
 - Answer errors with `errorpage.Serve(w, r, status)`, not `http.Error` or `http.NotFound`, so the user sees the 4xx or 5xx page; it answers a Datastar request with status 200, because Datastar applies only successful responses.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
@@ -32,7 +33,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Do not commit images, videos, masks, model weights, or `.env`.
 
 ## Testing
-- Follow *Unit Testing Principles, Practices, and Patterns* (Khorikov): test observable behavior through the public API, never private fields, so tests survive refactoring; test unexported code directly only when no public path can reach it.
+- Follow *Unit Testing Principles, Practices, and Patterns* (Khorikov): test observable behavior through the public API, never private fields or unexported functions, so tests survive refactoring; private logic that needs its own tests is a missing abstraction to extract with a public API.
 - Write each test as Arrange, Act, Assert with one Act; split behaviors into separate tests or tables instead of branching on `if` inside a test.
 - Follow the Go wiki's Go Test Comments: use `t.Error` so a test reports every failure, and `t.Fatal` only when setup fails or later checks cannot run; write messages as `Func(input) = got, want want`, naming the request for a handler (`GET /path = 404, want 200`); do not write assert helpers.
 - Fake only unmanaged out-of-process dependencies, which here means Runpod: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API. Use the real SQLite for the app's own data.
