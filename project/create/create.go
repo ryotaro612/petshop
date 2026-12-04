@@ -14,7 +14,7 @@ import (
 // NewPageHandler serves step 1 for a project that does not exist yet.
 func NewPageHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		layout.Serve(w, r, "/projects/new", "New project", body())
+		layout.Serve(w, r, project.NewPath, "New project", body())
 	})
 }
 
