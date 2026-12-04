@@ -8,17 +8,6 @@ import (
 	"github.com/ryotaro612/petshop/layout"
 )
 
-// NewSessionsPageHandler serves the Video Generation page, which lists the
-// sessions as tiles.
-func NewSessionsPageHandler() http.Handler {
-	return newPageHandler("/", "Video Generation", sessionsBody())
-}
-
-// NewNewSessionPageHandler serves step 1 for a session that does not exist yet.
-func NewNewSessionPageHandler() http.Handler {
-	return newPageHandler("/sessions/new", "New session", newSessionBody())
-}
-
 // NewBalancePageHandler serves the page showing the Runpod balance.
 func NewBalancePageHandler() http.Handler {
 	return newPageHandler("/balance", "Balance", billing.Body())

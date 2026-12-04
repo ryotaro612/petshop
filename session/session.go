@@ -1,4 +1,6 @@
-package app
+// Package session serves the sprite-sheet sessions: the page that lists them
+// as tiles, and each session's steps, starting with naming it.
+package session
 
 import (
 	"database/sql"
@@ -35,9 +37,24 @@ func (s session) updated() string {
 	return t.Local().Format("2006-01-02 15:04")
 }
 
-// NewSessionListHandler answers with the #sessions fragment: the sessions
+// NewListPageHandler serves the Video Generation page, which lists the
+// sessions as tiles.
+func NewListPageHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		layout.Serve(w, r, "/", "Video Generation", sessionsBody())
+	})
+}
+
+// NewStartPageHandler serves step 1 for a session that does not exist yet.
+func NewStartPageHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		layout.Serve(w, r, "/sessions/new", "New session", newSessionBody())
+	})
+}
+
+// NewTilesHandler answers with the #sessions fragment: the sessions
 // whose name contains the $q signal, most recently updated first.
-func NewSessionListHandler(db *sqlx.DB) http.Handler {
+func NewTilesHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var signals struct {
 			Q string `json:"q"`
@@ -78,9 +95,9 @@ func sessionName(value string) (string, string) {
 	return name, ""
 }
 
-// NewSessionCreateHandler creates a session from step 1's form and moves the
+// NewCreateHandler creates a session from step 1's form and moves the
 // browser to it; an unacceptable name answers with the form and a message.
-func NewSessionCreateHandler(db *sqlx.DB) http.Handler {
+func NewCreateHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Read the form before the response starts.
 		value := r.FormValue("name")
@@ -120,9 +137,9 @@ func loadSession(db *sqlx.DB, r *http.Request) (session, bool) {
 	return s, err == nil
 }
 
-// NewSessionPageHandler serves a session at its furthest step; step 1 is the
+// NewPageHandler serves a session at its furthest step; step 1 is the
 // only step so far.
-func NewSessionPageHandler(db *sqlx.DB) http.Handler {
+func NewPageHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s, ok := loadSession(db, r)
 		if !ok {
@@ -133,8 +150,8 @@ func NewSessionPageHandler(db *sqlx.DB) http.Handler {
 	})
 }
 
-// NewSessionRenameHandler saves a new name from step 1's form.
-func NewSessionRenameHandler(db *sqlx.DB) http.Handler {
+// NewRenameHandler saves a new name from step 1's form.
+func NewRenameHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		value := r.FormValue("name")
 		s, ok := loadSession(db, r)
@@ -161,8 +178,8 @@ func NewSessionRenameHandler(db *sqlx.DB) http.Handler {
 	})
 }
 
-// NewSessionDeleteHandler deletes a session and removes its tile.
-func NewSessionDeleteHandler(db *sqlx.DB) http.Handler {
+// NewDeleteHandler deletes a session and removes its tile.
+func NewDeleteHandler(db *sqlx.DB) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {

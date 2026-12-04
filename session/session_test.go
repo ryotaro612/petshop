@@ -1,19 +1,21 @@
-package app
+package session
 
 import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/ryotaro612/petshop/runpod"
+	"github.com/ryotaro612/petshop/db"
 )
 
-// serve sends one request through a mux with the session routes.
+// serve sends one request through a mux with the session routes, as the app
+// registers them.
 func serve(t *testing.T, db *sqlx.DB, method, target, form string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, target, strings.NewReader(form)).WithContext(t.Context())
@@ -21,7 +23,12 @@ func serve(t *testing.T, db *sqlx.DB, method, target, form string) *httptest.Res
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	rec := httptest.NewRecorder()
-	sut := NewMux(runpod.Client{}, db)
+	sut := http.NewServeMux()
+	sut.Handle("GET /sessions", NewTilesHandler(db))
+	sut.Handle("POST /sessions", NewCreateHandler(db))
+	sut.Handle("GET /sessions/{id}", NewPageHandler(db))
+	sut.Handle("POST /sessions/{id}/name", NewRenameHandler(db))
+	sut.Handle("DELETE /sessions/{id}", NewDeleteHandler(db))
 	sut.ServeHTTP(rec, req)
 	return rec
 }
@@ -181,4 +188,15 @@ func TestSessionPageNotFound(t *testing.T) {
 			t.Errorf("GET %s = %d, want 404", path, rec.Code)
 		}
 	}
+}
+
+// testDB opens a database in a temporary file that is closed after the test.
+func testDB(t *testing.T) *sqlx.DB {
+	t.Helper()
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return conn
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/ryotaro612/petshop/billing"
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/runpod"
+	"github.com/ryotaro612/petshop/session"
 )
 
 // NewMux returns a handler that routes every request of the app to its
@@ -20,13 +21,13 @@ func NewMux(client runpod.Client, db *sqlx.DB) http.Handler {
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
 	// "example.com/{$}" matches requests with host "example.com" and path "/".
-	mux.Handle("GET /{$}", NewSessionsPageHandler())
-	mux.Handle("GET /sessions", NewSessionListHandler(db))
-	mux.Handle("POST /sessions", NewSessionCreateHandler(db))
-	mux.Handle("GET /sessions/new", NewNewSessionPageHandler())
-	mux.Handle("GET /sessions/{id}", NewSessionPageHandler(db))
-	mux.Handle("POST /sessions/{id}/name", NewSessionRenameHandler(db))
-	mux.Handle("DELETE /sessions/{id}", NewSessionDeleteHandler(db))
+	mux.Handle("GET /{$}", session.NewListPageHandler())
+	mux.Handle("GET /sessions", session.NewTilesHandler(db))
+	mux.Handle("POST /sessions", session.NewCreateHandler(db))
+	mux.Handle("GET /sessions/new", session.NewStartPageHandler())
+	mux.Handle("GET /sessions/{id}", session.NewPageHandler(db))
+	mux.Handle("POST /sessions/{id}/name", session.NewRenameHandler(db))
+	mux.Handle("DELETE /sessions/{id}", session.NewDeleteHandler(db))
 	mux.Handle("GET /balance", NewBalancePageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
 	mux.Handle("POST /generate/image", NewImageUploadHandler(db))
