@@ -13,12 +13,9 @@ import (
 	"github.com/starfederation/datastar-go/datastar"
 )
 
-// Project is a row of the projects table.
-type Project struct {
-	ProjectID string `db:"project_id"`
-	Name      string `db:"name"`
-	UpdatedAt string `db:"updated_at"`
-}
+// newProjectPath is the page where step 1 starts a project, which the
+// projects page's New project button opens.
+const newProjectPath = "/projects/new"
 
 // updated is the last update in local time, for the tile.
 func (p Project) updated() string {

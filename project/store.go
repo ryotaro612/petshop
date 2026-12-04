@@ -14,6 +14,13 @@ import (
 // errNotFound reports that no project has the id.
 var errNotFound = errors.New("project not found")
 
+// Project is a row of the projects table.
+type Project struct {
+	ProjectID string `db:"project_id"`
+	Name      string `db:"name"`
+	UpdatedAt string `db:"updated_at"`
+}
+
 // Store reads and writes the projects table, so the handlers deal only with
 // requests and templates. It logs each failure, so the handlers only show it.
 type Store struct {

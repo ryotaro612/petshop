@@ -18,7 +18,7 @@ templ projectsBody(tiles templ.Component) {
 			data-bind:q
 			data-on:input__debounce.300ms="@get('/projects')"
 		></cds-search>
-		<cds-button kind="primary" size="md" href="/projects/new" data-on:click__prevent={ layout.Navigate("/projects/new") }>New project</cds-button>
+		<cds-button kind="primary" size="md" href={ templ.URL(newProjectPath) } data-on:click__prevent={ layout.Navigate(newProjectPath) }>New project</cds-button>
 	</div>
 	@tiles
 	@deleteModal()
