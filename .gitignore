@@ -28,3 +28,6 @@ web/node_modules/
 
 # local notes
 README.local.md
+
+# local helper scripts and prompts, not part of the app
+scripts/
