@@ -4,7 +4,6 @@
 package app
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/jmoiron/sqlx"
@@ -14,11 +13,9 @@ import (
 )
 
 // NewMux returns a handler that routes every request of the app to its
-// handler. ctx is the app's context, which ends at the shutdown deadline:
-// every request's context also ends then, so open Datastar streams stop.
-// client calls Runpod's API (tests point it at a fake server), and db stores
-// the sessions and uploaded images.
-func NewMux(ctx context.Context, client runpod.Client, db *sqlx.DB) http.Handler {
+// handler. client calls Runpod's API (tests point it at a fake server), and
+// db stores the sessions and uploaded images.
+func NewMux(client runpod.Client, db *sqlx.DB) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -36,17 +33,5 @@ func NewMux(ctx context.Context, client runpod.Client, db *sqlx.DB) http.Handler
 	mux.Handle("GET /generate/estimate", NewEstimateHandler())
 	mux.Handle("GET /images/{id}", NewImageHandler(db))
 	mux.Handle("GET /balance/amount", billing.NewBalanceHandler(client))
-	return withLifetime(ctx, errorpage.Handler(mux))
-}
-
-// withLifetime cancels each request's context when ctx ends, as well as when
-// the request ends.
-func withLifetime(ctx context.Context, h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		rctx, cancel := context.WithCancel(r.Context())
-		defer cancel()
-		stop := context.AfterFunc(ctx, cancel)
-		defer stop()
-		h.ServeHTTP(w, r.WithContext(rctx))
-	})
+	return errorpage.Handler(mux)
 }

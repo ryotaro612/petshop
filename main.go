@@ -38,18 +38,13 @@ func main() {
 	}
 	defer db.Close()
 
-	// Ctrl-C or SIGTERM starts the shutdown; it does not end the app's context.
+	// Ctrl-C or SIGTERM starts the shutdown.
 	signaled, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
-	// The handlers share appCtx. It ends only at the shutdown deadline, so
-	// requests in progress can finish first.
-	appCtx, cancelApp := context.WithCancel(context.Background())
-	defer cancelApp()
-
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
 	// One HTTP client for every outgoing call, so they share a connection pool.
 	httpClient := &http.Client{Timeout: 15 * time.Second}
-	server := &http.Server{Addr: addr, Handler: app.NewMux(appCtx, runpod.New(c.RunpodAPIKey, httpClient), db)}
+	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)
@@ -63,11 +58,11 @@ func main() {
 	stopSignals()
 
 	// Stop accepting connections, and let requests in progress finish until
-	// the deadline; then cancel what is left.
+	// the deadline; whatever still runs then ends when the app exits.
 	slog.Info("shutting down", "deadline", shutdownDeadline.String())
 	deadline, cancel := context.WithTimeout(context.Background(), shutdownDeadline)
 	defer cancel()
 	if err := server.Shutdown(deadline); err != nil {
-		slog.Warn("requests still running at the deadline are canceled", "err", err)
+		slog.Warn("requests still running at the deadline end with the app", "err", err)
 	}
 }

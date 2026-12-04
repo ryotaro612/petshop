@@ -1,18 +1,22 @@
 package app
 
 import (
-	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/ryotaro612/petshop/runpod"
 )
 
 func TestNewMux(t *testing.T) {
 	t.Parallel()
-	mux := NewMux(t.Context(), "", nil)
+	// Runpod answers 404, so the balance fragment reports the failure offline.
+	fake := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(fake.Close)
+	client := runpod.New("test-key", fake.Client())
+	client.BaseURL = fake.URL
+	sut := NewMux(client, nil)
 
 	tests := []struct {
 		name            string
@@ -35,50 +39,12 @@ func TestNewMux(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			sut.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
 			if rec.Code != tt.wantStatus {
-				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+				t.Errorf("%s %s = %d, want %d", tt.method, tt.path, rec.Code, tt.wantStatus)
 			}
 			if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, tt.wantContentType) {
-				t.Errorf("Content-Type = %q, want %q", got, tt.wantContentType)
-			}
-		})
-	}
-}
-
-func TestWithLifetime(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		cancel func(app context.CancelFunc, req context.CancelFunc)
-	}{
-		{name: "ends the request's context when the app's context ends", cancel: func(app, _ context.CancelFunc) { app() }},
-		{name: "ends the request's context when the request ends", cancel: func(_, req context.CancelFunc) { req() }},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			appCtx, cancelApp := context.WithCancel(t.Context())
-			defer cancelApp()
-			reqCtx, cancelReq := context.WithCancel(t.Context())
-			defer cancelReq()
-			started := make(chan struct{})
-			done := make(chan error)
-			h := withLifetime(appCtx, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				close(started)
-				<-r.Context().Done()
-				done <- r.Context().Err()
-			}))
-			go h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil).WithContext(reqCtx))
-			<-started
-			tt.cancel(cancelApp, cancelReq)
-			select {
-			case err := <-done:
-				if !errors.Is(err, context.Canceled) {
-					t.Errorf("err = %v, want context.Canceled", err)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatal("the handler's context did not end")
+				t.Errorf("%s %s: Content-Type = %q, want %q", tt.method, tt.path, got, tt.wantContentType)
 			}
 		})
 	}
