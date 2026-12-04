@@ -356,7 +356,11 @@ func TestProjects(t *testing.T) {
 		if err := expect.Page(page).ToHaveTitle(renamed + " | Petshop"); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Locator(page.GetByRole("status")).ToHaveText("Saved."); err != nil {
+		// Carbon's inline loading says "Saved" in the button's place, then the button returns.
+		if err := expect.Locator(page.Locator("#project-name-form cds-inline-loading")).ToHaveText("Saved"); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"})).ToBeVisible(); err != nil {
 			t.Error(err)
 		}
 	})

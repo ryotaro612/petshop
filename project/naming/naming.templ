@@ -23,39 +23,55 @@ templ stepIndicator(current int) {
 }
 
 // body is step 1: for a project that does not exist yet (no ProjectID), the
-// empty form that creates it; for an existing one, its name to change, where
-// saved confirms a rename.
-templ body(p project.Project, saved bool) {
+// empty form that creates it; for an existing one, its name to change.
+templ body(p project.Project) {
 	@layout.Stylesheet("project.css")
 	if p.ProjectID == "" {
 		<h1 class="cds--type-heading-04">New project</h1>
 		@stepIndicator(1)
-		@nameForm(createPath, "", "", false)
+		@nameForm(createPath, "", "")
 	} else {
 		<h1 class="cds--type-heading-04">{ p.Name }</h1>
 		@stepIndicator(1)
-		@nameForm(renamePath(p), p.Name, "", saved)
+		@nameForm(renamePath(p), p.Name, "")
 		<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
 	}
 }
 
-// nameForm is step 1's form; action creates a project or renames one.
-templ nameForm(action, value, problem string, saved bool) {
+// nameForm is step 1's form; action creates a project or renames one. Its
+// $nameStatus signal drives Carbon's inline loading, which takes the Save
+// button's place while saving ("Saving…") and after a rename ("Saved", for
+// 1.5 seconds), so nothing shifts. The handlers set the signal in each
+// response.
+templ nameForm(action, value, problem string) {
 	<form
 		id="project-name-form"
 		class="project-name-form"
-		data-on:submit__prevent={ "@post('" + action + "', {contentType: 'form'})" }
+		data-signals:name-status="''"
+		data-on:submit__prevent={ "$nameStatus = 'active'; @post('" + action + "', {contentType: 'form'})" }
 	>
 		<label for="project-name">Project name</label>
 		<input id="project-name" name="name" type="text" maxlength="100" autocomplete="off" required value={ value }/>
 		if problem != "" {
 			<p class="form-problem" role="alert">{ problem }</p>
 		}
-		if saved {
-			<p class="form-saved" role="status">Saved.</p>
-		}
-		// cds-button's own button sits in shadow DOM, outside the form, so it
-		// cannot submit it; requestSubmit validates and fires the form's submit.
-		<cds-button kind="primary" class="form-submit" data-on:click="el.closest('form').requestSubmit()">Save</cds-button>
+		<div class="form-submit">
+			// cds-button's own button sits in shadow DOM, outside the form, so it
+			// cannot submit it; requestSubmit validates and fires the form's submit.
+			<cds-button
+				kind="primary"
+				data-show="$nameStatus == ''"
+				data-on:click="el.closest('form').requestSubmit()"
+			>Save</cds-button>
+			// Hidden until Datastar's data-show takes over, so the first paint shows only the button.
+			<cds-inline-loading
+				status="inactive"
+				style="display: none"
+				data-show="$nameStatus != ''"
+				data-attr:status="$nameStatus || 'inactive'"
+				data-text="$nameStatus == 'finished' ? 'Saved' : 'Saving…'"
+				data-on:cds-inline-loading-onsuccess="$nameStatus = ''"
+			>Saving…</cds-inline-loading>
+		</div>
 	</form>
 }

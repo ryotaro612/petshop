@@ -34,12 +34,12 @@ func NewCreateHandler(store project.Store) http.Handler {
 		}
 		p, err := store.Create(r.Context(), name)
 		if err != nil {
-			sse.PatchElementTempl(nameForm(createPath, name, "Could not create the project.", false))
+			showProblem(sse, createPath, name, "Could not create the project.")
 			return
 		}
 		path := "/projects/" + p.ProjectID
-		sse.PatchElementTempl(layout.Content(p.Name, body(p, false)))
-		sse.MarshalAndPatchSignals(map[string]string{"path": path})
+		sse.PatchElementTempl(layout.Content(p.Name, body(p)))
+		sse.MarshalAndPatchSignals(map[string]string{"path": path, "nameStatus": ""})
 		sse.ExecuteScript("history.pushState(null, '', '" + path + "')")
 	})
 }
@@ -71,11 +71,13 @@ func NewRenameHandler(store project.Store) http.Handler {
 			return
 		}
 		if err := store.Rename(r.Context(), p.ProjectID, name); err != nil {
-			sse.PatchElementTempl(nameForm(action, name, "Could not save the name.", false))
+			showProblem(sse, action, name, "Could not save the name.")
 			return
 		}
 		p.Name = name
-		sse.PatchElementTempl(layout.Content(p.Name, body(p, true)))
+		sse.PatchElementTempl(layout.Content(p.Name, body(p)))
+		// The inline loading says "Saved" in the button's place, then the button returns.
+		sse.MarshalAndPatchSignals(map[string]string{"nameStatus": "finished"})
 	})
 }
 
@@ -86,7 +88,7 @@ func servePage(w http.ResponseWriter, r *http.Request, p project.Project) {
 	if p.ProjectID != "" {
 		path, title = "/projects/"+p.ProjectID, p.Name
 	}
-	layout.Serve(w, r, path, title, body(p, false))
+	layout.Serve(w, r, path, title, body(p))
 }
 
 // validName returns the trimmed name from the form's value, or shows the form
@@ -94,10 +96,19 @@ func servePage(w http.ResponseWriter, r *http.Request, p project.Project) {
 func validName(sse *datastar.ServerSentEventGenerator, action, value string) (string, bool) {
 	name, problem := project.Name(value).Validate()
 	if problem != "" {
-		sse.PatchElementTempl(nameForm(action, value, problem, false))
+		showProblem(sse, action, value, problem)
 		return "", false
 	}
 	return name, true
+}
+
+// showProblem shows the form posting to action with value and problem, and
+// brings the Save button back. Datastar morphs the patched form into the
+// shown one, so its data-signals attribute does not run again; the response
+// must set $nameStatus itself.
+func showProblem(sse *datastar.ServerSentEventGenerator, action, value, problem string) {
+	sse.PatchElementTempl(nameForm(action, value, problem))
+	sse.MarshalAndPatchSignals(map[string]string{"nameStatus": ""})
 }
 
 // renamePath is where step 1's form posts a new name for p.

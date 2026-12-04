@@ -82,8 +82,8 @@ func TestRename(t *testing.T) {
 
 		body := serve(t, db, http.MethodPost, "/projects/"+id+"/name", "name=Alice+wave").Body.String()
 
-		if !strings.Contains(body, "Alice wave | Petshop") || !strings.Contains(body, "Saved.") {
-			t.Errorf("POST /projects/%s/name with name=Alice wave: body = %s, want the new title and \"Saved.\"", id, body)
+		if !strings.Contains(body, "Alice wave | Petshop") || !strings.Contains(body, `"nameStatus":"finished"`) {
+			t.Errorf("POST /projects/%s/name with name=Alice wave: body = %s, want the new title and $nameStatus finished", id, body)
 		}
 		if page := serve(t, db, http.MethodGet, "/projects/"+id, "").Body.String(); !strings.Contains(page, "Alice wave") {
 			t.Errorf("GET /projects/%s after the rename: page = %s, want it to show \"Alice wave\"", id, page)
