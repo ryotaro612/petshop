@@ -1,0 +1,94 @@
+/* Projects page styles (the tiles at /). make copies this file to app/static/projects.css, which the binary
+   embeds and the layout links. */
+
+/* Projects page: a toolbar above a grid of tiles that wraps with the width. */
+.projects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.projects-search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  /* Fields on the Gray 10 content area use $field-02 (White). */
+  --cds-field: var(--cds-field-02);
+}
+
+.project-tiles {
+  display: grid;
+  /* 14rem tiles, but at least two per row, so previews stay small on a phone. */
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, calc(50% - 0.5rem)), 1fr));
+  gap: 1rem;
+}
+
+/* A message in place of the tiles spans the whole row. */
+.project-tiles > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.project-tile {
+  position: relative;
+  /* Second layer, on the content area: White. */
+  background: var(--cds-layer-02);
+}
+
+.project-tile-open {
+  display: block;
+  padding: 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A base tile has no hover state of its own; the link shows Carbon's focus. */
+.project-tile-open:focus-visible {
+  outline: 2px solid var(--cds-focus);
+  outline-offset: -2px;
+}
+
+/* Square, so previews of any aspect ratio line up. */
+.project-tile-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  color: var(--cds-text-secondary);
+  /* Third layer, inside a tile: Gray 10. */
+  background: var(--cds-layer-03);
+}
+
+.project-tile-name {
+  margin: 0.75rem 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.project-tile-updated {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+/* The overflow menu sits beside the name and date, off the preview, so it
+   stays visible over any image. */
+.project-tile-menu {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 1rem;
+}
+
+.project-tile-name,
+.project-tile-updated {
+  padding-right: 1.5rem;
+}
+
+/* carbon.js is a module script, so it runs after the first paint; until then
+   the modal's content would show as plain text under the tiles. */
+cds-modal:not(:defined) {
+  display: none;
+}
+
+#delete-project-modal p + cds-inline-notification {
+  margin-top: 1rem;
+}

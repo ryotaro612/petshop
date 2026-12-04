@@ -1,11 +1,14 @@
 package app
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/ryotaro612/petshop/db"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
@@ -16,7 +19,12 @@ func TestNewMux(t *testing.T) {
 	t.Cleanup(fake.Close)
 	client := runpod.New("test-key", fake.Client())
 	client.BaseURL = fake.URL
-	sut := NewMux(client, nil)
+	conn, err := db.Open(filepath.Join(t.TempDir(), "test.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	sut := NewMux(client, conn, slog.New(slog.DiscardHandler))
 
 	tests := []struct {
 		name            string
@@ -26,13 +34,13 @@ func TestNewMux(t *testing.T) {
 		wantContentType string
 	}{
 		{name: "serves /static/ with the prefix removed", method: http.MethodGet, path: "/static/app.css", wantStatus: http.StatusOK, wantContentType: "text/css"},
-		{name: "serves the sessions page at /", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantContentType: "text/html"},
-		{name: "serves step 1 for a new session", method: http.MethodGet, path: "/sessions/new", wantStatus: http.StatusOK, wantContentType: "text/html"},
+		{name: "serves the projects page at /", method: http.MethodGet, path: "/", wantStatus: http.StatusOK, wantContentType: "text/html"},
+		{name: "serves step 1 for a new project", method: http.MethodGet, path: "/projects/new", wantStatus: http.StatusOK, wantContentType: "text/html"},
 		{name: "no longer serves the history page", method: http.MethodGet, path: "/history", wantStatus: http.StatusNotFound},
 		{name: "serves the balance page", method: http.MethodGet, path: "/balance", wantStatus: http.StatusOK, wantContentType: "text/html"},
 		{name: "serves the health check", method: http.MethodGet, path: "/v1/health", wantStatus: http.StatusOK, wantContentType: "application/json"},
 		{name: "serves the balance fragment", method: http.MethodGet, path: "/balance/amount", wantStatus: http.StatusOK, wantContentType: "text/event-stream"},
-		{name: "does not route other paths to the sessions page", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound},
+		{name: "does not route other paths to the projects page", method: http.MethodGet, path: "/nope", wantStatus: http.StatusNotFound},
 		{name: "rejects methods other than GET", method: http.MethodPost, path: "/v1/health", wantStatus: http.StatusMethodNotAllowed},
 	}
 	for _, tt := range tests {

@@ -7,7 +7,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Support both whole-image prompt edits and mask-scoped edits.
 - Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
-- Follow `docs/requirements.md` for the sprite-sheet session workflow; it records the user's decisions (frames at the video's own rate, cell size computed per sheet, loop range chosen by the user).
+- Follow `docs/requirements.md` for the sprite-sheet project workflow; it records the user's decisions (frames at the video's own rate, cell size computed per sheet, loop range chosen by the user).
 - Keep generation off the local Mac; do not assume a local GPU.
 - Serve the app from one binary; the only other programs it needs are rembg (background removal) and ffmpeg (frame extraction), run locally as external commands.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.

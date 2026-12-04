@@ -18,7 +18,7 @@ func Page(status int) (string, templ.Component) {
 	switch status {
 	case http.StatusNotFound:
 		return "Page not found", clientErrorBody("Page not found",
-			"Nothing is at this address. The link may be wrong, or the session was deleted.")
+			"Nothing is at this address. The link may be wrong, or the project was deleted.")
 	case http.StatusMethodNotAllowed:
 		return "Method not allowed", clientErrorBody("Method not allowed",
 			"This address does not accept that kind of request.")

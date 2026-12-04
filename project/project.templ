@@ -1,0 +1,121 @@
+package project
+
+import "github.com/ryotaro612/petshop/layout"
+
+// projectsBody is the Projects page: the search box, the button that
+// starts a project, and the tiles, which the search replaces as #projects.
+templ projectsBody(tiles templ.Component) {
+	@layout.Stylesheet("projects.css")
+	<h1 class="cds--type-heading-04">Projects</h1>
+	<div class="projects-toolbar" data-signals:q="''">
+		// Search and button share Carbon's md size (40 px), so they line up.
+		<cds-search
+			class="projects-search"
+			size="md"
+			label-text="Search projects by name"
+			placeholder="Search projects by name"
+			close-button-label-text="Clear search"
+			data-bind:q
+			data-on:input__debounce.300ms="@get('/projects')"
+		></cds-search>
+		<cds-button kind="primary" size="md" href="/projects/new" data-on:click__prevent={ layout.Navigate("/projects/new") }>New project</cds-button>
+	</div>
+	@tiles
+	@deleteModal()
+}
+
+// deleteModal confirms deleting the project a tile's menu picked: a danger
+// modal that names the project and what goes with it. Focus starts on Cancel,
+// as Carbon does for a danger modal, so Enter does not delete.
+templ deleteModal() {
+	<cds-modal
+		id="delete-project-modal"
+		data-signals="{deleteId: '', deleteName: '', deleteOpen: false, deleteError: ''}"
+		data-attr:open="$deleteOpen"
+		data-on:cds-modal-closed="$deleteOpen = false"
+	>
+		<cds-modal-header>
+			<cds-modal-close-button></cds-modal-close-button>
+			<cds-modal-label data-text="$deleteName"></cds-modal-label>
+			<cds-modal-heading>Delete project</cds-modal-heading>
+		</cds-modal-header>
+		<cds-modal-body>
+			<p>Deleting the project also deletes the images, videos and sprite sheets made in it. This cannot be undone.</p>
+			<cds-inline-notification
+				kind="error"
+				hide-close-button
+				title="Could not delete the project"
+				data-show="$deleteError != ''"
+				data-attr:subtitle="$deleteError"
+			></cds-inline-notification>
+		</cds-modal-body>
+		<cds-modal-footer>
+			<cds-modal-footer-button kind="secondary" data-modal-close data-modal-primary-focus>Cancel</cds-modal-footer-button>
+			<cds-modal-footer-button kind="danger" data-on:click="@delete('/projects/' + $deleteId)">Delete</cds-modal-footer-button>
+		</cds-modal-footer>
+	</cds-modal>
+}
+
+templ projectTiles(projects []Project, query string) {
+	<div id="projects" class="project-tiles">
+		if len(projects) == 0 && query == "" {
+			<p>No projects yet. Start one with New project.</p>
+		} else if len(projects) == 0 {
+			<p>No project name contains “{ query }”.</p>
+		}
+		for _, p := range projects {
+			@projectTile(p)
+		}
+	</div>
+}
+
+templ projectTilesMessage(text string) {
+	<div id="projects">
+		<p>{ text }</p>
+	</div>
+}
+
+// projectTile is a base tile, not a clickable one: Carbon allows internal
+// actions only in base tiles, and it holds two, opening the project and its
+// overflow menu. Delete sits in the menu as a danger item, so the grid does
+// not repeat a destructive button on every tile. The preview shows the
+// furthest step's newest artifact once steps 2 to 5 exist.
+templ projectTile(p Project) {
+	<article id={ projectTileID(p.ProjectID) } class="project-tile">
+		<a
+			class="project-tile-open"
+			href={ templ.URL("/projects/" + p.ProjectID) }
+			data-on:click__prevent={ layout.Navigate("/projects/" + p.ProjectID) }
+		>
+			<div class="project-tile-preview">No image yet</div>
+			<h2 class="project-tile-name cds--type-heading-compact-01">{ p.Name }</h2>
+			<p class="project-tile-updated cds--type-label-01">Updated { p.updated() }</p>
+		</a>
+		<cds-overflow-menu class="project-tile-menu" size="sm" enable-v12-overflowmenu label={ "Options for " + p.Name } menu-alignment="bottom-end">
+			<svg slot="icon" class="cds--overflow-menu__icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
+				<circle cx="16" cy="8" r="2"></circle>
+				<circle cx="16" cy="16" r="2"></circle>
+				<circle cx="16" cy="24" r="2"></circle>
+			</svg>
+			// Carbon's Menu, which the overflow menu composes from v12 on. Delete
+			// is a plain item: opening the menu focuses it, and the danger kind
+			// would turn it red at once; the danger modal marks the risk instead.
+			<cds-menu>
+				<cds-menu-item
+					label="Delete"
+					data-id={ p.ProjectID }
+					data-name={ p.Name }
+					data-on:click="$deleteId = el.dataset.id; $deleteName = el.dataset.name; $deleteError = ''; $deleteOpen = true"
+				>
+					// Carbon's 16 px trash-can icon.
+					<svg slot="render-icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
+						<path d="M12 12H14V24H12z"></path>
+						<path d="M18 12H20V24H18z"></path>
+						<path d="M4,6V8H6V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V8h2V6ZM8,28V8H24V28Z"></path>
+						<path d="M12 2H20V4H12z"></path>
+					</svg>
+				</cds-menu-item>
+			</cds-menu>
+		</cds-overflow-menu>
+	</article>
+}

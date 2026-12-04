@@ -26,8 +26,8 @@ templ Page(path, title string, body templ.Component) {
 				<cds-header-name href="/" prefix="">Petshop</cds-header-name>
 				<cds-side-nav aria-label="Side navigation">
 					<cds-side-nav-items>
-						// Video Generation stays highlighted inside a session.
-						@navLink("/", "Video Generation", "$path == '/' || $path.startsWith('/sessions/')")
+						// Projects stays highlighted inside a project.
+						@navLink("/", "Projects", "$path == '/' || $path.startsWith('/projects/')")
 						@navLink("/balance", "Balance", "$path == '/balance'")
 					</cds-side-nav-items>
 				</cds-side-nav>

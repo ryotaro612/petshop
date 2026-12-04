@@ -1,7 +1,7 @@
-/* Session page styles (/sessions/new and /sessions/{id}): the steps and step 1's form. make copies this file to app/static/session.css, which the binary
+/* Project page styles (/projects/new and /projects/{id}): the steps and step 1's form. make copies this file to app/static/project.css, which the binary
    embeds and the layout links. */
 
-/* Session: the steps as a row of labels, the current one underlined. */
+/* Project: the steps as a row of labels, the current one underlined. */
 .steps {
   display: flex;
   flex-wrap: wrap;
@@ -22,7 +22,7 @@
   color: var(--cds-text-primary);
 }
 
-.session-name-form {
+.project-name-form {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -30,7 +30,7 @@
   margin-bottom: 1.5rem;
 }
 
-.session-name-form input {
+.project-name-form input {
   box-sizing: border-box;
   padding: 0.6875rem 1rem;
   font: inherit;

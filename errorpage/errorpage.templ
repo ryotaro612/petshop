@@ -12,7 +12,7 @@ templ clientErrorBody(heading, text string) {
 	<div class="error-page">
 		<h1 class="cds--type-heading-04">{ heading }</h1>
 		<p class="cds--type-body-01">{ text }</p>
-		@backToSessions()
+		@backToProjects()
 	</div>
 }
 
@@ -22,16 +22,16 @@ templ serverErrorBody() {
 	<div class="error-page">
 		<h1 class="cds--type-heading-04">Something went wrong</h1>
 		<p class="cds--type-body-01">The app could not complete the request. Try again, or go back; the details are in the server log.</p>
-		@backToSessions()
+		@backToProjects()
 	</div>
 }
 
-// backToSessions is a standalone link, because it navigates to another page,
+// backToProjects is a standalone link, because it navigates to another page,
 // with Carbon's arrow-right icon (@carbon/icons arrow--right/16), which Carbon
 // uses for links within the app.
-templ backToSessions() {
+templ backToProjects() {
 	<cds-link href="/" data-on:click__prevent={ layout.Navigate("/") }>
-		Back to Video Generation
+		Back to Projects
 		<svg slot="icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
 			<path d="M9.3 3.7 13.1 7.5 1 7.5 1 8.5 13.1 8.5 9.3 12.3 10 13 15 8 10 3z"></path>
 		</svg>

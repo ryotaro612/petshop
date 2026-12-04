@@ -5,6 +5,7 @@ package test
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -53,7 +54,7 @@ func run(m *testing.M) int {
 	client := runpod.New("test-key", fakeRunpod.Client())
 	client.BaseURL = fakeRunpod.URL
 	// TestMain has no t.Context(); the server lives until run returns.
-	sut := httptest.NewServer(app.NewMux(client, db))
+	sut := httptest.NewServer(app.NewMux(client, db, slog.New(slog.DiscardHandler)))
 	defer sut.Close()
 	baseURL = sut.URL
 
@@ -115,7 +116,7 @@ func TestSidebar(t *testing.T) {
 			path, active, inactive string
 		}{
 			{path: "/", active: "/", inactive: "/balance"},
-			{path: "/sessions/new", active: "/", inactive: "/balance"},
+			{path: "/projects/new", active: "/", inactive: "/balance"},
 			{path: "/balance", active: "/balance", inactive: "/"},
 		}
 		for _, tt := range tests {
@@ -164,7 +165,7 @@ func TestSidebar(t *testing.T) {
 		if _, err := page.GoBack(); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Locator(heading).ToHaveText("Video Generation"); err != nil {
+		if err := expect.Locator(heading).ToHaveText("Projects"); err != nil {
 			t.Error(err)
 		}
 		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
@@ -229,46 +230,46 @@ func TestBalance(t *testing.T) {
 	}
 }
 
-// newSession creates a session named name through the New session button and
+// newProject creates a project named name through the New project button and
 // step 1's form, and returns the page showing it.
-func newSession(t *testing.T, name string) (playwright.Page, string) {
+func newProject(t *testing.T, name string) (playwright.Page, string) {
 	t.Helper()
 	page, base := newPage(t)
 	goTo(t, page, base+"/")
 	// Carbon's button keeps its link in shadow DOM, so find the element itself.
-	if err := page.Locator(`cds-button[href="/sessions/new"]`).Click(); err != nil {
+	if err := page.Locator(`cds-button[href="/projects/new"]`).Click(); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.GetByLabel("Session name").Fill(name); err != nil {
+	if err := page.GetByLabel("Project name").Fill(name); err != nil {
 		t.Fatal(err)
 	}
 	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
 		t.Fatal(err)
 	}
-	if err := expect.Page(page).ToHaveURL(regexp.MustCompile(`/sessions/[0-9a-f-]{36}$`)); err != nil {
+	if err := expect.Page(page).ToHaveURL(regexp.MustCompile(`/projects/[0-9a-f-]{36}$`)); err != nil {
 		t.Fatal(err)
 	}
 	return page, base
 }
 
-// tile is the tile of the session named name on the sessions page.
+// tile is the tile of the project named name on the projects page.
 func tile(page playwright.Page, name string) playwright.Locator {
-	return page.Locator(".session-tile").Filter(playwright.LocatorFilterOptions{HasText: name})
+	return page.Locator(".project-tile").Filter(playwright.LocatorFilterOptions{HasText: name})
 }
 
-// uniqueName names a session after its test plus a random suffix, because the
+// uniqueName names a project after its test plus a random suffix, because the
 // tests share one database, also across runs with -count.
 func uniqueName(t *testing.T, prefix string) string {
 	return prefix + " " + t.Name() + " " + uuid.NewV4().String()[:8]
 }
 
-func TestSessions(t *testing.T) {
+func TestProjects(t *testing.T) {
 	t.Parallel()
 
-	t.Run("creates a session and lists it as a tile", func(t *testing.T) {
+	t.Run("creates a project and lists it as a tile", func(t *testing.T) {
 		t.Parallel()
 		name := uniqueName(t, "e2e create")
-		page, _ := newSession(t, name)
+		page, _ := newProject(t, name)
 		if err := expect.Page(page).ToHaveTitle(name + " | Petshop"); err != nil {
 			t.Error(err)
 		}
@@ -278,7 +279,7 @@ func TestSessions(t *testing.T) {
 		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
 			t.Error(err)
 		}
-		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Video Generation"}).Click(); err != nil {
+		if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Projects"}).Click(); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(tile(page, name)).ToBeVisible(); err != nil {
@@ -286,10 +287,10 @@ func TestSessions(t *testing.T) {
 		}
 	})
 
-	t.Run("opens a session from its tile", func(t *testing.T) {
+	t.Run("opens a project from its tile", func(t *testing.T) {
 		t.Parallel()
 		name := uniqueName(t, "e2e open")
-		page, base := newSession(t, name)
+		page, base := newProject(t, name)
 		url := page.URL()
 		goTo(t, page, base+"/")
 		if err := tile(page, name).GetByRole("link").Click(); err != nil {
@@ -298,7 +299,7 @@ func TestSessions(t *testing.T) {
 		if err := expect.Page(page).ToHaveURL(url); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Locator(page.GetByLabel("Session name")).ToHaveValue(name); err != nil {
+		if err := expect.Locator(page.GetByLabel("Project name")).ToHaveValue(name); err != nil {
 			t.Error(err)
 		}
 	})
@@ -306,10 +307,10 @@ func TestSessions(t *testing.T) {
 	t.Run("filters the tiles by name", func(t *testing.T) {
 		t.Parallel()
 		name := uniqueName(t, "e2e filter")
-		page, base := newSession(t, name)
+		page, base := newProject(t, name)
 		goTo(t, page, base+"/")
-		search := page.GetByLabel("Search sessions by name")
-		if err := search.Fill("no session is called this"); err != nil {
+		search := page.GetByLabel("Search projects by name")
+		if err := search.Fill("no project is called this"); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
@@ -326,9 +327,9 @@ func TestSessions(t *testing.T) {
 	t.Run("rejects an empty name", func(t *testing.T) {
 		t.Parallel()
 		page, base := newPage(t)
-		goTo(t, page, base+"/sessions/new")
+		goTo(t, page, base+"/projects/new")
 		// Spaces pass the browser's required check but not the server's.
-		if err := page.GetByLabel("Session name").Fill("   "); err != nil {
+		if err := page.GetByLabel("Project name").Fill("   "); err != nil {
 			t.Fatal(err)
 		}
 		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
@@ -337,16 +338,16 @@ func TestSessions(t *testing.T) {
 		if err := expect.Locator(page.GetByRole("alert")).ToHaveText("Enter a name."); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Page(page).ToHaveURL(base + "/sessions/new"); err != nil {
+		if err := expect.Page(page).ToHaveURL(base + "/projects/new"); err != nil {
 			t.Error(err)
 		}
 	})
 
-	t.Run("renames a session", func(t *testing.T) {
+	t.Run("renames a project", func(t *testing.T) {
 		t.Parallel()
-		page, _ := newSession(t, uniqueName(t, "e2e rename before"))
+		page, _ := newProject(t, uniqueName(t, "e2e rename before"))
 		renamed := uniqueName(t, "e2e rename after")
-		if err := page.GetByLabel("Session name").Fill(renamed); err != nil {
+		if err := page.GetByLabel("Project name").Fill(renamed); err != nil {
 			t.Fatal(err)
 		}
 		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"}).Click(); err != nil {
@@ -360,20 +361,25 @@ func TestSessions(t *testing.T) {
 		}
 	})
 
-	t.Run("deletes a session after confirming", func(t *testing.T) {
+	t.Run("deletes a project after confirming", func(t *testing.T) {
 		t.Parallel()
 		name := uniqueName(t, "e2e delete")
-		page, base := newSession(t, name)
+		page, base := newProject(t, name)
 		goTo(t, page, base+"/")
-		page.OnDialog(func(d playwright.Dialog) { d.Accept() })
-		if err := tile(page, name).Locator("cds-button", playwright.LocatorLocatorOptions{HasText: "Delete"}).Click(); err != nil {
+		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Options for " + name}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"}).Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.Locator("#delete-project-modal cds-modal-footer-button[kind=danger]").Click(); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
 			t.Error(err)
 		}
 		goTo(t, page, base+"/")
-		if err := expect.Locator(page.Locator("#sessions")).Not().ToContainText("Loading"); err != nil {
+		if err := expect.Locator(page.Locator("#projects")).Not().ToContainText("Loading"); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {

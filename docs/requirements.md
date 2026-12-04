@@ -1,32 +1,32 @@
-# Requirements: sprite-sheet sessions
+# Requirements: sprite-sheet projects
 
 Status: draft, elicited on 2026-12-03. Items marked **Open** still need a decision.
 
 ## Goal
 
-Turn one anime illustration into one sprite sheet for a desktop pet (an app like Codex Pet that notifies the user when an AI agent's turn ends), through a guided session that keeps every intermediate artifact so the user can compare, reuse and redo steps.
+Turn one anime illustration into one sprite sheet for a desktop pet (an app like Codex Pet that notifies the user when an AI agent's turn ends), through a guided project that keeps every intermediate artifact so the user can compare, reuse and redo steps.
 
 The pet app accepts any frame count and cell size, and shows the character over any desktop background. Characters come from different artists, so sheets of the same character need not match each other.
 
 ## Navigation
 
-- **N1** The sidebar has two items: **Video Generation** and **Balance** (the Runpod balance). Video Generation has no submenu; the History page is removed.
-- **N2** Video Generation opens the **sessions page**: one tile per session, sorted by last update (newest first), a search box that filters by session name, and a **plus** button that creates a session. No groups, tags or folders. Expect tens to hundreds of sessions.
-- **N3** Each tile shows the session name and a preview of the furthest step's newest artifact: the newest sheet, else the newest video, else the image. Redoing an earlier step does not change it.
-- **N4** Clicking a tile opens the session at its furthest step.
-- **N5** A session can be deleted from the sessions page, with a confirmation, because deletion removes all of its artifacts.
-- **N6** Inside a session, a step indicator shows the five steps; the user can go back to any completed step. Changing an earlier step keeps all later artifacts.
+- **N1** The sidebar has two items: **Projects** and **Balance** (the Runpod balance). Projects has no submenu; the History page is removed.
+- **N2** The Projects item opens the **projects page**: one tile per project, sorted by last update (newest first), a search box that filters by project name, and a **plus** button that creates a project. No groups, tags or folders. Expect tens to hundreds of projects.
+- **N3** Each tile shows the project name and a preview of the furthest step's newest artifact: the newest sheet, else the newest video, else the image. Redoing an earlier step does not change it.
+- **N4** Clicking a tile opens the project at its furthest step.
+- **N5** A project can be deleted from the projects page, with a confirmation, because deletion removes all of its artifacts.
+- **N6** Inside a project, a step indicator shows the five steps; the user can go back to any completed step. Changing an earlier step keeps all later artifacts.
 
-## Session steps
+## Project steps
 
 ### Step 1: Name
 
-- **S1.1** The user names the session; the name is shown on its tile and can be renamed later.
+- **S1.1** The user names the project; the name is shown on its tile and can be renamed later.
 
 ### Step 2: Image
 
 - **S2.1** The user uploads a PNG, JPEG or WebP image (up to 20 MB).
-- **S2.2** The session's earlier uploads are listed; the user can delete one, or select one as the input for the next steps. Images belong to one session and are deleted with it.
+- **S2.2** The project's earlier uploads are listed; the user can delete one, or select one as the input for the next steps. Images belong to one project and are deleted with it.
 
 ### Step 3: Transparent image with a chroma-key background
 
@@ -40,12 +40,12 @@ The pet app accepts any frame count and cell size, and shows the character over 
 
 - **S4.1** The user writes a prompt and a negative prompt, chooses the resolution (480p, 720p or 1080p; 720p by default), and generates a video from the step 3 image with WAN 2.5, with the safety checker off and the estimated cost for that resolution shown before sending.
 - **S4.2** A request is sent only when the user presses Generate, because each request is billed.
-- **S4.3** Expect about ten videos per session before one is good. The page lists the session's videos with their prompts so the user can play and compare them, and reuse an earlier prompt, while writing the next one; the user can delete videos and select one for step 5.
+- **S4.3** Expect about ten videos per project before one is good. The page lists the project's videos with their prompts so the user can play and compare them, and reuse an earlier prompt, while writing the next one; the user can delete videos and select one for step 5.
 - **S4.4** Every video records the image it was generated from (in the database; the page does not show it). Videos made from an earlier image stay listed after the image changes.
 - **S4.5** The image reaches Runpod as a time-limited presigned R2 URL, made by the app.
 - **S4.6** The app picks a random seed for each request and records it; the user can generate again with an earlier video's seed, to vary the prompt while keeping a similar motion. Runpod's response does not report the seed, so the app must send it.
 - **S4.7** Generation runs in the background with visible progress; the user can keep working or leave the page, and the app collects the result after a restart.
-- **S4.8** No per-session cost total for now.
+- **S4.8** No per-project cost total for now.
 
 ### Step 5: Sprite sheet
 
@@ -58,12 +58,12 @@ The step runs in this order, so the slow background removal only touches the cho
 - **S5.5** The cell size is the smallest rectangle that contains the character in every frame of the range, plus a margin of a few pixels so soft edges are not clipped. The frame count is the range's length.
 - **S5.6** Frames are laid out in a grid as close to square as possible, left to right and top to bottom. The page shows the cell size, the frame count, and the number of columns and rows.
 - **S5.7** Before downloading, the user previews the loop over white, black and checkerboard backgrounds.
-- **S5.8** The user downloads the sheet as a PNG only (no metadata file). Sheets made earlier in the session are listed and can be downloaded or deleted. Each sheet's recipe (video, range, cell size, drift correction) is recorded in the database but not shown.
+- **S5.8** The user downloads the sheet as a PNG only (no metadata file). Sheets made earlier in the project are listed and can be downloaded or deleted. Each sheet's recipe (video, range, cell size, drift correction) is recorded in the database but not shown.
 
 ## Constraints
 
 - **C1** Every artifact (image, transparent image, video, cut-out frames, sheet) and its inputs (prompt, negative prompt, resolution, seed, cost, Runpod job id) is stored, so a step can be redone without repeating paid requests.
 - **C2** Image and video generation runs on Runpod Public Endpoints; rembg and image processing run locally, in the background with visible progress.
 - **C3** Videos are kept by the app, because Runpod's result URLs expire after 7 days.
-- **C4** Deleting a session deletes all of its artifacts (cascading foreign keys).
+- **C4** Deleting a project deletes all of its artifacts (cascading foreign keys).
 - **C5** Frames are taken from MP4 with the `ffmpeg` command, run as an external command like rembg, because Go cannot decode MP4 and no pure-Go decoder is mature; Go wrappers such as ffmpeg-go or go-astiav still need ffmpeg itself.

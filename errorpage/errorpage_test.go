@@ -15,7 +15,7 @@ func TestPage(t *testing.T) {
 		wantTitle string
 		want      string
 	}{
-		{name: "404 says the page is missing", status: http.StatusNotFound, wantTitle: "Page not found", want: "the session was deleted"},
+		{name: "404 says the page is missing", status: http.StatusNotFound, wantTitle: "Page not found", want: "the project was deleted"},
 		{name: "405 says the method is not accepted", status: http.StatusMethodNotAllowed, wantTitle: "Method not allowed", want: "does not accept that kind of request"},
 		{name: "5xx says the app failed", status: http.StatusInternalServerError, wantTitle: "Something went wrong", want: "the details are in the server log"},
 	}
@@ -27,7 +27,7 @@ func TestPage(t *testing.T) {
 			if err := body.Render(t.Context(), &html); err != nil {
 				t.Fatal(err)
 			}
-			if title != tt.wantTitle || !strings.Contains(html.String(), tt.want) || !strings.Contains(html.String(), "Back to Video Generation") {
+			if title != tt.wantTitle || !strings.Contains(html.String(), tt.want) || !strings.Contains(html.String(), "Back to Projects") {
 				t.Errorf("Page(%d) = %q,\n%s\nwant title %q and %q with the link back", tt.status, title, html.String(), tt.wantTitle, tt.want)
 			}
 		})

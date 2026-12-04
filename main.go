@@ -29,7 +29,8 @@ func main() {
 	if err != nil {
 		os.Exit(2)
 	}
-	slog.SetDefault(app.NewLogger(os.Stderr, c.LogLevel))
+	logger := app.NewLogger(os.Stderr, c.LogLevel)
+	slog.SetDefault(logger)
 
 	db, err := db.Open(c.DBPath)
 	if err != nil {
@@ -44,7 +45,7 @@ func main() {
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
 	// One HTTP client for every outgoing call, so they share a connection pool.
 	httpClient := &http.Client{Timeout: 15 * time.Second}
-	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db)}
+	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db, logger)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)

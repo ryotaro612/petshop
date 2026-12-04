@@ -1,0 +1,59 @@
+package step
+
+import (
+	"strconv"
+
+	"github.com/ryotaro612/petshop/layout"
+	"github.com/ryotaro612/petshop/project"
+)
+
+// projectSteps names the steps in order, for the step indicator.
+var projectSteps = []string{"Name", "Image", "Transparent image", "Video", "Sprite sheet"}
+
+templ StepIndicator(current int) {
+	<ol class="steps" aria-label="Steps">
+		for i, name := range projectSteps {
+			if i+1 == current {
+				<li class="step step-current cds--type-heading-compact-01" aria-current="step">{ strconv.Itoa(i+1) }. { name }</li>
+			} else {
+				<li class="step step-later cds--type-body-compact-01">{ strconv.Itoa(i+1) }. { name }</li>
+			}
+		}
+	</ol>
+}
+
+// Body is a project at step 1; saved confirms a rename.
+templ Body(p project.Project, saved bool) {
+	@layout.Stylesheet("project.css")
+	<h1 class="cds--type-heading-04">{ p.Name }</h1>
+	@StepIndicator(1)
+	@NameForm("/projects/"+p.ProjectID+"/name", p.Name, "", saved)
+	<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
+}
+
+// NameForm is step 1's form; action creates a project or renames one.
+templ NameForm(action, value, problem string, saved bool) {
+	<form
+		id="project-name-form"
+		class="project-name-form"
+		data-on:submit__prevent={ "@post('" + action + "', {contentType: 'form'})" }
+	>
+		<label for="project-name">Project name</label>
+		<input id="project-name" name="name" type="text" maxlength="100" autocomplete="off" required value={ value }/>
+		if problem != "" {
+			<p class="form-problem" role="alert">{ problem }</p>
+		}
+		if saved {
+			<p class="form-saved" role="status">Saved.</p>
+		}
+		// cds-button's own button sits in shadow DOM, outside the form, so it
+		// cannot submit it; requestSubmit validates and fires the form's submit.
+		<cds-button kind="primary" class="form-submit" data-on:click="el.closest('form').requestSubmit()">
+			if action == "/projects" {
+				Create
+			} else {
+				Save
+			}
+		</cds-button>
+	</form>
+}
