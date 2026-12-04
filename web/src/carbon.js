@@ -4,7 +4,8 @@
 import "./theme.scss";
 import "@carbon/web-components/es/components/button/button.js";
 import "@carbon/web-components/es/components/link/link.js";
-import "@carbon/web-components/es/components/loading/loading.js";
+import "@carbon/web-components/es/components/inline-loading/inline-loading.js";
+import "@carbon/web-components/es/components/notification/inline-notification.js";
 import "@carbon/web-components/es/components/ui-shell/header.js";
 import "@carbon/web-components/es/components/ui-shell/header-name.js";
 import "@carbon/web-components/es/components/ui-shell/header-menu-button.js";
