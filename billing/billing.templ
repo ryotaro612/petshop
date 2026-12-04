@@ -1,6 +1,10 @@
 package billing
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/ryotaro612/petshop/layout"
+)
 
 // balanceID is the element that the balance replaces once Datastar loads it.
 const balanceID = "balance"
@@ -9,6 +13,7 @@ const balanceID = "balance"
 // inline loading, meant for retrieving small data such as a status, holds its
 // place; the balance or an error notification then replaces it.
 templ Body() {
+	@layout.Stylesheet("balance.css")
 	<h1 class="cds--type-heading-04">Balance</h1>
 	<div id={ balanceID } class="balance" data-init="@get('/balance/amount')">
 		<cds-inline-loading status="active">Loading the balance…</cds-inline-loading>

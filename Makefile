@@ -19,7 +19,9 @@ rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
 # Go code that templ generates next to each .templ file.
 templ_go := $(patsubst %.templ,%_templ.go,$(wildcard */*.templ))
 # Files the app package embeds and serves under /static/.
-assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css app/static/app.css
+# Page stylesheets: every web/*.css, copied to app/static/.
+page_css := $(patsubst web/%.css,app/static/%.css,$(wildcard web/*.css))
+assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(page_css)
 
 ##@ Development
 
@@ -61,9 +63,9 @@ app/static/carbon.js: web/node_modules web/src/carbon.js web/src/theme.scss web/
 # The same Vite run writes carbon.css (the theme tokens) next to carbon.js.
 app/static/carbon.css: app/static/carbon.js
 
-# Copy the page styles.
-app/static/app.css: web/app.css | app/static
-	cp web/app.css $@
+# Copy a page stylesheet from web/.
+app/static/%.css: web/%.css | app/static
+	cp $< $@
 
 web/node_modules: web/package.json web/pnpm-lock.yaml
 	cd web && pnpm install --frozen-lockfile

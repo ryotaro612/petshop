@@ -1,0 +1,11 @@
+/* Balance page styles. make copies this file to app/static/balance.css, which
+   the binary embeds and the layout links next to app.css. */
+
+/* The amount sits one spacing-05 (1rem) below the heading. */
+.balance {
+  margin-top: 1rem;
+}
+
+.balance p {
+  margin: 0 0 0.5rem;
+}

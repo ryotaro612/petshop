@@ -1,0 +1,78 @@
+/* Sessions page styles (the tiles at /). make copies this file to app/static/sessions.css, which the binary
+   embeds and the layout links. */
+
+/* Sessions page: a toolbar above a grid of tiles that wraps with the width. */
+.sessions-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.sessions-search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  box-sizing: border-box;
+  padding: 0.6875rem 1rem;
+  font: inherit;
+  border: none;
+  border-bottom: 1px solid var(--cds-border-strong);
+  /* Fields on the Gray 10 content area use $field-02 (White). */
+  background: var(--cds-field-02);
+}
+
+.session-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+/* A message in place of the tiles spans the whole row. */
+.session-tiles > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.session-tile {
+  display: flex;
+  flex-direction: column;
+  /* Second layer, on the content area: White. */
+  background: var(--cds-layer-02);
+}
+
+.session-tile-open {
+  display: block;
+  padding: 1rem 1rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-tile-open:hover {
+  background: var(--cds-layer-hover-02);
+}
+
+/* Square, so previews of any aspect ratio line up. */
+.session-tile-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  color: var(--cds-text-secondary);
+  /* Third layer, inside a tile: Gray 10. */
+  background: var(--cds-layer-03);
+}
+
+.session-tile-name {
+  margin: 0.75rem 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.session-tile-updated {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.session-tile cds-button {
+  align-self: flex-end;
+}

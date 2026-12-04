@@ -1,0 +1,12 @@
+/* 4xx and 5xx page styles. make copies this file to app/static/errorpage.css, which the binary
+   embeds and the layout links. */
+
+/* 4xx and 5xx pages: Carbon's type classes set the text; the gaps are
+   Carbon's spacing-05 (1rem) and spacing-07 (2rem). */
+.error-page h1 {
+  margin: 0 0 1rem;
+}
+
+.error-page p {
+  margin: 0 0 2rem;
+}

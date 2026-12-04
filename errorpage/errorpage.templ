@@ -8,6 +8,7 @@ import "github.com/ryotaro612/petshop/layout"
 // management: a title, plain words that suggest a fix, and a link onward; no
 // status code, which stays in the HTTP response.
 templ clientErrorBody(heading, text string) {
+	@layout.Stylesheet("errorpage.css")
 	<div class="error-page">
 		<h1 class="cds--type-heading-04">{ heading }</h1>
 		<p class="cds--type-body-01">{ text }</p>
@@ -17,6 +18,7 @@ templ clientErrorBody(heading, text string) {
 
 // serverErrorBody is the 5xx page: the app failed; the cause is in its log.
 templ serverErrorBody() {
+	@layout.Stylesheet("errorpage.css")
 	<div class="error-page">
 		<h1 class="cds--type-heading-04">Something went wrong</h1>
 		<p class="cds--type-body-01">The app could not complete the request. Try again, or go back; the details are in the server log.</p>

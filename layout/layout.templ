@@ -14,6 +14,7 @@ templ Page(path, title string, body templ.Component) {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			@pageTitle(title)
 			<link rel="stylesheet" href="/static/carbon.css"/>
+			// The shell's styles; each page links its own with Stylesheet.
 			<link rel="stylesheet" href="/static/app.css"/>
 			<script type="module" src="/static/carbon.js"></script>
 			<script type="module" src="/static/datastar.js"></script>
@@ -61,4 +62,11 @@ templ pageMain(body templ.Component) {
 templ Content(title string, body templ.Component) {
 	@pageTitle(title)
 	@pageMain(body)
+}
+
+// Stylesheet links a page's own stylesheet from inside its body. Datastar
+// replaces #main on navigation, so the stylesheet applies only while the page
+// is shown; HTML allows a stylesheet link in the body.
+templ Stylesheet(name string) {
+	<link rel="stylesheet" href={ "/static/" + name }/>
 }

@@ -1,0 +1,7 @@
+/* Image upload styles. make copies this file to app/static/generate.css, which the binary
+   embeds and the layout links. */
+
+#image-preview img {
+  max-width: 16rem;
+  max-height: 16rem;
+}

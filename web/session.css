@@ -1,0 +1,55 @@
+/* Session page styles (/sessions/new and /sessions/{id}): the steps and step 1's form. make copies this file to app/static/session.css, which the binary
+   embeds and the layout links. */
+
+/* Session: the steps as a row of labels, the current one underlined. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--cds-border-subtle);
+  color: var(--cds-text-secondary);
+}
+
+.step-current {
+  border-bottom-color: var(--cds-border-interactive);
+  color: var(--cds-text-primary);
+}
+
+.session-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin-bottom: 1.5rem;
+}
+
+.session-name-form input {
+  box-sizing: border-box;
+  padding: 0.6875rem 1rem;
+  font: inherit;
+  border: none;
+  border-bottom: 1px solid var(--cds-border-strong);
+  /* Fields on the Gray 10 content area use $field-02 (White). */
+  background: var(--cds-field-02);
+}
+
+.form-problem {
+  margin: 0;
+  color: var(--cds-text-error);
+}
+
+.form-saved {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.form-submit {
+  align-self: flex-start;
+}
