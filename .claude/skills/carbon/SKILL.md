@@ -33,8 +33,8 @@ Check the version the project uses (`web/package.json`, `web/pnpm-lock.yaml`) an
    - Follow the component's usage guidance: button kinds and their number per view, labels, and states such as disabled and loading.
    - Meet the accessibility notes: labels, roles, focus, and keyboard use.
    - Register each new element in `web/src/carbon.js` with its own file (`…/<component>/<element>.js`), not a folder's `index.js`. Remove imports of elements no template uses anymore.
-   - Keep Datastar working, following `app/CLAUDE.md`: patches replace whole elements, so send Carbon elements back with all their attributes.
-4. **Verify** with `make test`, and look at the change with `make dev` when the layout changed.
+   - Keep Datastar working, following `AGENTS.md`: patches replace whole elements, so send Carbon elements back with all their attributes.
+4. **Verify** with `make test`, and look at every change that affects layout or color before reporting it: run `make dev`, or take screenshots with a throwaway test in `test/` (`newPage`, then `page.Screenshot` into the scratchpad) and delete the test afterwards. Tests do not catch an invisible button or a merged background.
 5. **Update this skill** (see below).
 
 ## Updating this skill
@@ -47,8 +47,11 @@ After each use, add or correct entries under "Verified" and "Deviations":
 
 ## Verified
 
-- The theme comes from `@carbon/styles` compiled by Vite (`web/src/theme.scss`, white theme). Without it the components render without borders, spacing or colors.
-- The page area uses `--cds-layer-01` (gray) on `--cds-background`, and tiles use `--cds-layer-02`, following Carbon's layering model.
+- The theme comes from `@carbon/styles` compiled by Vite (`web/src/theme.scss`, White theme). Without it the components render without borders, spacing or colors.
+- The UI shell's left panel (side nav) and header use `$background` (https://carbondesignsystem.com/components/UI-shell-left-panel/style/; `.cds--side-nav` in 2.68), so in the White theme they stay White and the content area sits one layer up: `<main>` `--cds-layer-01` (Gray 10), tiles `--cds-layer-02` (White), anything inside a tile `--cds-layer-03`. Do not switch to the Gray 10 theme for a gray content area: the shell then turns Gray 10 too and merges with it.
+- Fields take the field token of the layer they sit on (https://carbondesignsystem.com/elements/color/overview/, Layering model): on the Gray 10 content area, `--cds-field-02` (White); `--cds-field` there is Gray 10 and hides the field.
+- The theme mixin compiles only theme tokens, not component tokens: `--cds-button-primary` and its kin are undefined in `carbon.css`, so a hand-made control styled with them renders without color (step 1's Create button did). Use the Carbon component instead.
+- `cds-button type="submit"` does not submit its form, because its `<button>` sits in shadow DOM outside the form. Submit with `data-on:click="el.closest('form').requestSubmit()"`, which also runs the form's validation and fires its `submit` event for Datastar (`app/sessions.templ`, `nameForm`; `test/e2e_test.go`, `TestSessions`). Playwright still finds it with `GetByRole("button", Name)`.
 - `cds-side-nav-link` takes the `active` attribute for the current page. Datastar sets it with `data-attr:active`, which gives it a value, so tests match any value.
 - With `href`, `cds-button` renders its link inside shadow DOM, and Playwright's `GetByRole("link", Name)` does not find it. Locate it as `cds-button[href=…]` (`test/e2e_test.go`, `newSession`).
 - Playwright's CSS selectors pierce shadow DOM, so a bare `[href]` also matches the inner `<a>` of `cds-side-nav-link`. Name the element in selectors.
@@ -62,8 +65,7 @@ After each use, add or correct entries under "Verified" and "Deviations":
 ## Deviations
 
 UI that does not use Carbon components yet; replace it when the area is next changed, after checking the component's docs:
-- **Name form:** step 1 uses a plain `<input>` and `<button type="submit">` (`app/sessions.templ`). Whether `cds-text-input` and `cds-button type="submit"` work with Datastar's form submission is not verified.
+- **Name field:** step 1 uses a plain `<input>` (`app/sessions.templ`); Carbon has `cds-text-input`, whose own error state would replace the hand-made message. Its inner input is in shadow DOM too, so check that the form still sends its value before switching.
 - **Search box:** the sessions page uses a plain `<input type="search">`; Carbon has `cds-search`. `data-bind` on Carbon inputs is not verified.
 - **Step indicator:** a hand-made list; Carbon has a progress indicator (`cds-progress-indicator`).
 - **Session tiles:** hand-made; Carbon has clickable tiles (`cds-clickable-tile`).
-- **Type sizes:** page headings use the browser's default `h1`/`h2`, and `web/app.css` sets `font-size` directly (`.session-tile-name`, `.session-tile-updated`). Use the `cds--type-*` classes instead.

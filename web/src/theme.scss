@@ -1,4 +1,4 @@
-// Carbon's white theme as CSS custom properties (--cds-*), which the web
+// Carbon's White theme as CSS custom properties (--cds-*), which the web
 // components read for colors, borders and spacing, and Carbon's type styles as
 // utility classes (.cds--type-heading-04, .cds--type-body-01, …), so pages set
 // type through Carbon instead of font-size. Only these are compiled, not
@@ -6,6 +6,8 @@
 @use '@carbon/styles/scss/themes';
 @use '@carbon/styles/scss/type';
 @use '@carbon/styles/scss/theme' with (
+  // White: the UI shell (header, side nav) uses $background, so it stays
+  // White while the content area sits one layer up, in Gray 10.
   $theme: themes.$white
 );
 
