@@ -17,7 +17,7 @@ const createPath = "/projects"
 // NewStartPageHandler serves step 1 for a project that does not exist yet.
 func NewStartPageHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		layout.Serve(w, r, project.NewPath, "New project", body(project.Project{}, false))
+		servePage(w, r, project.Project{})
 	})
 }
 
@@ -28,9 +28,8 @@ func NewCreateHandler(store project.Store) http.Handler {
 		// Read the form before the response starts.
 		value := r.FormValue("name")
 		sse := datastar.NewSSE(w, r)
-		name, problem := project.Name(value).Validate()
-		if problem != "" {
-			sse.PatchElementTempl(nameForm(createPath, value, problem, false))
+		name, ok := validName(sse, createPath, value)
+		if !ok {
 			return
 		}
 		p, err := store.Create(r.Context(), name)
@@ -53,7 +52,7 @@ func NewPageHandler(store project.Store) http.Handler {
 		if !ok {
 			return
 		}
-		layout.Serve(w, r, "/projects/"+p.ProjectID, p.Name, body(p, false))
+		servePage(w, r, p)
 	})
 }
 
@@ -67,9 +66,8 @@ func NewRenameHandler(store project.Store) http.Handler {
 		}
 		sse := datastar.NewSSE(w, r)
 		action := renamePath(p)
-		name, problem := project.Name(value).Validate()
-		if problem != "" {
-			sse.PatchElementTempl(nameForm(action, value, problem, false))
+		name, ok := validName(sse, action, value)
+		if !ok {
 			return
 		}
 		if err := store.Rename(r.Context(), p.ProjectID, name); err != nil {
@@ -79,6 +77,27 @@ func NewRenameHandler(store project.Store) http.Handler {
 		p.Name = name
 		sse.PatchElementTempl(layout.Content(p.Name, body(p, true)))
 	})
+}
+
+// servePage serves step 1 for p: a new project when it has no ID yet, as
+// body decides, or the project's own page.
+func servePage(w http.ResponseWriter, r *http.Request, p project.Project) {
+	path, title := project.NewPath, "New project"
+	if p.ProjectID != "" {
+		path, title = "/projects/"+p.ProjectID, p.Name
+	}
+	layout.Serve(w, r, path, title, body(p, false))
+}
+
+// validName returns the trimmed name from the form's value, or shows the form
+// posting to action with the problem and reports false.
+func validName(sse *datastar.ServerSentEventGenerator, action, value string) (string, bool) {
+	name, problem := project.Name(value).Validate()
+	if problem != "" {
+		sse.PatchElementTempl(nameForm(action, value, problem, false))
+		return "", false
+	}
+	return name, true
 }
 
 // renamePath is where step 1's form posts a new name for p.
