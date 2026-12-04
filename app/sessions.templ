@@ -9,7 +9,8 @@ import (
 // sessionsBody is the Video Generation page: the search box, the button that
 // starts a session, and the tiles, which load as the #sessions fragment.
 templ sessionsBody() {
-	<h1>Video Generation</h1>
+	@layout.Stylesheet("sessions.css")
+	<h1 class="cds--type-heading-04">Video Generation</h1>
 	<div class="sessions-toolbar" data-signals:q="''">
 		<input
 			type="search"
@@ -55,8 +56,8 @@ templ sessionTile(s session) {
 			data-on:click__prevent={ layout.Navigate("/sessions/" + s.SessionID) }
 		>
 			<div class="session-tile-preview">No image yet</div>
-			<h2 class="session-tile-name">{ s.Name }</h2>
-			<p class="session-tile-updated">Updated { s.updated() }</p>
+			<h2 class="session-tile-name cds--type-heading-compact-01">{ s.Name }</h2>
+			<p class="session-tile-updated cds--type-label-01">Updated { s.updated() }</p>
 		</a>
 		<cds-button
 			kind="ghost"
@@ -73,9 +74,9 @@ templ stepIndicator(current int) {
 	<ol class="steps" aria-label="Steps">
 		for i, name := range sessionSteps {
 			if i+1 == current {
-				<li class="step step-current" aria-current="step">{ strconv.Itoa(i+1) }. { name }</li>
+				<li class="step step-current cds--type-heading-compact-01" aria-current="step">{ strconv.Itoa(i+1) }. { name }</li>
 			} else {
-				<li class="step step-later">{ strconv.Itoa(i+1) }. { name }</li>
+				<li class="step step-later cds--type-body-compact-01">{ strconv.Itoa(i+1) }. { name }</li>
 			}
 		}
 	</ol>
@@ -83,7 +84,8 @@ templ stepIndicator(current int) {
 
 // newSessionBody is step 1 before the session exists.
 templ newSessionBody() {
-	<h1>New session</h1>
+	@layout.Stylesheet("session.css")
+	<h1 class="cds--type-heading-04">New session</h1>
 	@stepIndicator(1)
 	<p>Name the session; you can rename it later.</p>
 	@nameForm("/sessions", "", "", false)
@@ -91,7 +93,8 @@ templ newSessionBody() {
 
 // sessionBody is a session at step 1; saved confirms a rename.
 templ sessionBody(s session, saved bool) {
-	<h1>{ s.Name }</h1>
+	@layout.Stylesheet("session.css")
+	<h1 class="cds--type-heading-04">{ s.Name }</h1>
 	@stepIndicator(1)
 	@nameForm("/sessions/"+s.SessionID+"/name", s.Name, "", saved)
 	<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
@@ -112,12 +115,14 @@ templ nameForm(action, value, problem string, saved bool) {
 		if saved {
 			<p class="form-saved" role="status">Saved.</p>
 		}
-		<button type="submit" class="form-submit">
+		// cds-button's own button sits in shadow DOM, outside the form, so it
+		// cannot submit it; requestSubmit validates and fires the form's submit.
+		<cds-button kind="primary" class="form-submit" data-on:click="el.closest('form').requestSubmit()">
 			if action == "/sessions" {
 				Create
 			} else {
 				Save
 			}
-		</button>
+		</cds-button>
 	</form>
 }
