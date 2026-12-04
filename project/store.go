@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"strings"
 	"uuid"
 
 	"github.com/jmoiron/sqlx"
@@ -43,19 +42,14 @@ func (s Store) logged(ctx context.Context, op string, err error) error {
 }
 
 // list returns the projects whose name contains q, most recently updated first.
-func (s Store) list(ctx context.Context, q string) ([]Project, error) {
+func (s Store) list(ctx context.Context, q Query) ([]Project, error) {
 	var projects []Project
 	// A substring filter on short names; FTS5 would not match inside Japanese words.
 	err := s.db.SelectContext(ctx, &projects,
 		`SELECT project_id, name, updated_at FROM projects
 		WHERE name LIKE '%' || ? || '%' ESCAPE '\'
-		ORDER BY updated_at DESC, project_id DESC`, escapeLike(q))
+		ORDER BY updated_at DESC, project_id DESC`, q.escapeLike())
 	return projects, s.logged(ctx, "list projects", err)
-}
-
-// escapeLike makes LIKE match s literally, with \ as the escape character.
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // Get returns the project with id, or ErrNotFound when id is malformed or unknown.
