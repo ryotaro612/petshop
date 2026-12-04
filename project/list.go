@@ -1,7 +1,6 @@
 // Package project serves the Projects page, which lists the sprite-sheet
 // projects as tiles to search and delete, and keeps them in a Store. Its
-// subpackages serve the rest: create makes a project, and step shows one at
-// its steps.
+// subpackage naming serves step 1: creating a project and changing its name.
 package project
 
 import (
@@ -12,7 +11,7 @@ import (
 )
 
 // NewPath is the page where step 1 starts a project: the projects page's
-// New project button opens it, and package create serves it.
+// New project button opens it, and package naming serves it.
 const NewPath = "/projects/new"
 
 // updated is the last update in local time, for the tile.

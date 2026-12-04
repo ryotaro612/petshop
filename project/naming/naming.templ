@@ -1,4 +1,4 @@
-package step
+package naming
 
 import (
 	"strconv"
@@ -10,7 +10,7 @@ import (
 // projectSteps names the steps in order, for the step indicator.
 var projectSteps = []string{"Name", "Image", "Transparent image", "Video", "Sprite sheet"}
 
-templ StepIndicator(current int) {
+templ stepIndicator(current int) {
 	<ol class="steps" aria-label="Steps">
 		for i, name := range projectSteps {
 			if i+1 == current {
@@ -22,17 +22,25 @@ templ StepIndicator(current int) {
 	</ol>
 }
 
-// Body is a project at step 1; saved confirms a rename.
-templ Body(p project.Project, saved bool) {
+// body is step 1: for a project that does not exist yet (no ProjectID), the
+// empty form that creates it; for an existing one, its name to change, where
+// saved confirms a rename.
+templ body(p project.Project, saved bool) {
 	@layout.Stylesheet("project.css")
-	<h1 class="cds--type-heading-04">{ p.Name }</h1>
-	@StepIndicator(1)
-	@NameForm("/projects/"+p.ProjectID+"/name", p.Name, "", saved)
-	<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
+	if p.ProjectID == "" {
+		<h1 class="cds--type-heading-04">New project</h1>
+		@stepIndicator(1)
+		@nameForm(createPath, "", "", false)
+	} else {
+		<h1 class="cds--type-heading-04">{ p.Name }</h1>
+		@stepIndicator(1)
+		@nameForm(renamePath(p), p.Name, "", saved)
+		<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
+	}
 }
 
-// NameForm is step 1's form; action creates a project or renames one.
-templ NameForm(action, value, problem string, saved bool) {
+// nameForm is step 1's form; action creates a project or renames one.
+templ nameForm(action, value, problem string, saved bool) {
 	<form
 		id="project-name-form"
 		class="project-name-form"
@@ -48,12 +56,6 @@ templ NameForm(action, value, problem string, saved bool) {
 		}
 		// cds-button's own button sits in shadow DOM, outside the form, so it
 		// cannot submit it; requestSubmit validates and fires the form's submit.
-		<cds-button kind="primary" class="form-submit" data-on:click="el.closest('form').requestSubmit()">
-			if action == "/projects" {
-				Create
-			} else {
-				Save
-			}
-		</cds-button>
+		<cds-button kind="primary" class="form-submit" data-on:click="el.closest('form').requestSubmit()">Save</cds-button>
 	</form>
 }

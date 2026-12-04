@@ -243,7 +243,7 @@ func newProject(t *testing.T, name string) (playwright.Page, string) {
 	if err := page.GetByLabel("Project name").Fill(name); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"}).Click(); err != nil {
 		t.Fatal(err)
 	}
 	if err := expect.Page(page).ToHaveURL(regexp.MustCompile(`/projects/[0-9a-f-]{36}$`)); err != nil {
@@ -332,7 +332,7 @@ func TestProjects(t *testing.T) {
 		if err := page.GetByLabel("Project name").Fill("   "); err != nil {
 			t.Fatal(err)
 		}
-		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create"}).Click(); err != nil {
+		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"}).Click(); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(page.GetByRole("alert")).ToHaveText("Enter a name."); err != nil {

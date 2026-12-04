@@ -11,8 +11,7 @@ import (
 	"github.com/ryotaro612/petshop/billing"
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/project"
-	"github.com/ryotaro612/petshop/project/create"
-	"github.com/ryotaro612/petshop/project/step"
+	"github.com/ryotaro612/petshop/project/naming"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
@@ -27,10 +26,10 @@ func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger) http.Handler
 	projects := project.NewStore(db, logger)
 	mux.Handle("GET /{$}", project.NewListPageHandler(projects))
 	mux.Handle("GET /projects", project.NewSearchHandler(projects))
-	mux.Handle("POST /projects", create.NewSubmitHandler(projects))
-	mux.Handle("GET /projects/new", create.NewPageHandler())
-	mux.Handle("GET /projects/{id}", step.NewPageHandler(projects))
-	mux.Handle("POST /projects/{id}/name", step.NewRenameHandler(projects))
+	mux.Handle("POST /projects", naming.NewCreateHandler(projects))
+	mux.Handle("GET /projects/new", naming.NewStartPageHandler())
+	mux.Handle("GET /projects/{id}", naming.NewPageHandler(projects))
+	mux.Handle("POST /projects/{id}/name", naming.NewRenameHandler(projects))
 	mux.Handle("DELETE /projects/{id}", project.NewDeleteHandler(projects))
 	mux.Handle("GET /balance", NewBalancePageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
