@@ -22,8 +22,9 @@ var migrations embed.FS
 // directory must exist.
 func Open(path string) (*sqlx.DB, error) {
 	// Every connection waits up to 5 s for another's write instead of failing
-	// with SQLITE_BUSY, and WAL lets reads go on while one writes.
-	db, err := sqlx.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	// with SQLITE_BUSY, WAL lets reads go on while one writes, and foreign keys
+	// are enforced, which SQLite does only when each connection asks.
+	db, err := sqlx.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
