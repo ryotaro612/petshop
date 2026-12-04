@@ -25,7 +25,7 @@ func NewSubmitHandler(store project.Store) http.Handler {
 		// Read the form before the response starts.
 		value := r.FormValue("name")
 		sse := datastar.NewSSE(w, r)
-		name, problem := step.ValidateName(value)
+		name, problem := project.Name(value).Validate()
 		if problem != "" {
 			sse.PatchElementTempl(step.NameForm("/projects", value, problem, false))
 			return

@@ -4,29 +4,11 @@ package step
 
 import (
 	"net/http"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/starfederation/datastar-go/datastar"
 )
-
-// maxProjectName keeps names short enough to fit on a tile.
-const maxProjectName = 100
-
-// ValidateName returns the trimmed name, or a message for the user when it is
-// not acceptable.
-func ValidateName(value string) (string, string) {
-	name := strings.TrimSpace(value)
-	switch {
-	case name == "":
-		return "", "Enter a name."
-	case utf8.RuneCountInString(name) > maxProjectName:
-		return "", "Use at most 100 characters."
-	}
-	return name, ""
-}
 
 // NewPageHandler serves a project at its furthest step; step 1 is the
 // only step so far.
@@ -50,7 +32,7 @@ func NewRenameHandler(store project.Store) http.Handler {
 		}
 		sse := datastar.NewSSE(w, r)
 		action := "/projects/" + p.ProjectID + "/name"
-		name, problem := ValidateName(value)
+		name, problem := project.Name(value).Validate()
 		if problem != "" {
 			sse.PatchElementTempl(NameForm(action, value, problem, false))
 			return
