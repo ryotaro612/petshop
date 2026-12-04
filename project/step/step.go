@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/starfederation/datastar-go/datastar"
@@ -29,20 +28,12 @@ func ValidateName(value string) (string, string) {
 	return name, ""
 }
 
-// loadProject reads the project named by the {id} path value; ok is false
-// when the id is malformed or unknown, or the store failed.
-func loadProject(store project.Store, r *http.Request) (project.Project, bool) {
-	p, err := store.Get(r.Context(), r.PathValue("id"))
-	return p, err == nil
-}
-
 // NewPageHandler serves a project at its furthest step; step 1 is the
 // only step so far.
 func NewPageHandler(store project.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p, ok := loadProject(store, r)
+		p, ok := project.Load(w, r, store)
 		if !ok {
-			errorpage.Serve(w, r, http.StatusNotFound)
 			return
 		}
 		layout.Serve(w, r, "/projects/"+p.ProjectID, p.Name, Body(p, false))
@@ -53,9 +44,8 @@ func NewPageHandler(store project.Store) http.Handler {
 func NewRenameHandler(store project.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		value := r.FormValue("name")
-		p, ok := loadProject(store, r)
+		p, ok := project.Load(w, r, store)
 		if !ok {
-			errorpage.Serve(w, r, http.StatusNotFound)
 			return
 		}
 		sse := datastar.NewSSE(w, r)

@@ -81,6 +81,20 @@ func TestPageNotFound(t *testing.T) {
 	}
 }
 
+func TestPageStoreFailure(t *testing.T) {
+	t.Parallel()
+	db := testDB(t)
+	id := create(t, db, "Alice idle")
+	// A closed database makes the store fail with an error other than ErrNotFound.
+	db.Close()
+
+	rec := serve(t, db, http.MethodGet, "/projects/"+id, "")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("GET /projects/%s with the database closed = %d, want 500", id, rec.Code)
+	}
+}
+
 // testDB opens a database in a temporary file that is closed after the test.
 func testDB(t *testing.T) *sqlx.DB {
 	t.Helper()

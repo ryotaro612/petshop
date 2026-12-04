@@ -11,8 +11,8 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// errNotFound reports that no project has the id.
-var errNotFound = errors.New("project not found")
+// ErrNotFound reports that no project has the id.
+var ErrNotFound = errors.New("project not found")
 
 // Project is a row of the projects table.
 type Project struct {
@@ -58,17 +58,17 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// Get returns the project with id, or errNotFound when id is malformed or unknown.
+// Get returns the project with id, or ErrNotFound when id is malformed or unknown.
 func (s Store) Get(ctx context.Context, id string) (Project, error) {
 	parsed, err := uuid.Parse(id)
 	if err != nil {
-		return Project{}, errNotFound
+		return Project{}, ErrNotFound
 	}
 	var found Project
 	err = s.db.GetContext(ctx, &found,
 		"SELECT project_id, name, updated_at FROM projects WHERE project_id = ?", parsed.String())
 	if errors.Is(err, sql.ErrNoRows) {
-		return Project{}, errNotFound
+		return Project{}, ErrNotFound
 	}
 	return found, s.logged(ctx, "load project", err)
 }
