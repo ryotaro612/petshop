@@ -1,3 +1,5 @@
+// Package billing shows the Runpod account's balance on the Balance page,
+// explaining why it is unavailable when Runpod does not return it.
 package billing
 
 import (

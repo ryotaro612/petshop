@@ -1,3 +1,5 @@
+// Package db opens the app's SQLite database and applies its schema
+// migrations, which are embedded in the binary.
 package db
 
 import (
