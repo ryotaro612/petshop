@@ -8,6 +8,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
 - Support image-to-video generation and later video-to-sprite-sheet processing.
 - Follow `docs/requirements.md` for the sprite-sheet project workflow; it records the user's decisions (frames at the video's own rate, cell size computed per sheet, loop range chosen by the user).
+- Call one guided run from an illustration to a sprite sheet a *project*, not a session or workflow: "session" reads as a login session in a web app, and "workflow" or "pipeline" names the steps (and ComfyUI graphs), not one run of them.
 - Keep generation off the local Mac; do not assume a local GPU.
 - Serve the app from one binary; the only other programs it needs are rembg (background removal) and ffmpeg (frame extraction), run locally as external commands.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
@@ -18,6 +19,8 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
 - Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage: a library requires it, the value holds a lock, or it must be shared, like the one `*http.Client` the app uses for every outgoing call.
+- Keep SQL in a store, as in `project.Store`, not in handlers, so handlers deal only with requests and templates; the store logs its own failures with the logger `main` creates, so each failure is logged once. `app/generate.go` predates this rule.
+- Name packages with one lowercase word and nest a part of a feature under it (`project/create`, `project/step`) instead of a compound name such as `newproject`; pick names that do not stutter at the call site (`create.NewSubmitHandler`, not `create.NewCreateHandler`), as Go's naming guidance says.
 - Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, which is installed with a plain venv, not uv.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
