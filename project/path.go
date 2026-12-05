@@ -17,5 +17,5 @@ func NamePath(projectID string) string {
 // ImagePath is step 2's page for the project with id; package illustration
 // serves it.
 func ImagePath(projectID string) string {
-	return NamePath(projectID) + "/image"
+	return NamePath(projectID) + "/images"
 }

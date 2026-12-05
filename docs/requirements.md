@@ -32,7 +32,7 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 - **S2.3** Before saving, the user can fill the transparent area with a solid chroma-key color, because the video model needs an opaque image and a known flat color can be removed exactly from the frames later. Optional, and independent of S2.2, so an upload that is already transparent can be filled directly. The app chooses the key color automatically, as a color far from every color in the character, and shows it.
 - **S2.4** The user sees the result of the chosen edits before saving, because a flaw here is repeated in every paid video.
 - **S2.5** The image keeps its original framing (no cropping to the character).
-- **S2.6** Saving stores only the result of the chosen edits, not the original upload; to try other edits, the user uploads the original again.
+- **S2.6** Saving stores only the result of the chosen edits, not the original upload. Until then the app keeps the upload and the result of each combination of edits tried (at most four), so switching back is instant and a restart loses nothing; choosing another file, removing it, or saving deletes them, so the same result is not saved twice.
 - **S2.7** The page lists the project's stored images with previews; the user can delete any of them, and selects one as the input for step 3. Images belong to one project and are deleted with it.
 
 ### Step 3: Video

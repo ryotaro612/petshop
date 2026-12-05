@@ -12,6 +12,7 @@ import (
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/ryotaro612/petshop/project/illustration"
+	"github.com/ryotaro612/petshop/project/illustration/retouch"
 	"github.com/ryotaro612/petshop/project/naming"
 	"github.com/ryotaro612/petshop/runpod"
 )
@@ -33,11 +34,11 @@ func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger, rembgPath st
 	mux.Handle("GET /projects/{id}", naming.NewPageHandler(projects))
 	mux.Handle("POST /projects/{id}/name", naming.NewRenameHandler(projects))
 	mux.Handle("DELETE /projects/{id}", project.NewDeleteHandler(projects))
-	images := illustration.New(db, logger, projects, rembgPath)
-	mux.Handle("GET /projects/{id}/image", images.NewPageHandler())
-	mux.Handle("POST /projects/{id}/image/draft", images.NewPreviewHandler())
-	mux.Handle("GET /projects/{id}/image/draft", images.NewDraftHandler())
-	mux.Handle("DELETE /projects/{id}/image/draft", images.NewDiscardHandler())
+	images := illustration.New(db, logger, projects, retouch.NewEditor(rembgPath))
+	mux.Handle("GET /projects/{id}/images", images.NewPageHandler())
+	mux.Handle("POST /projects/{id}/images/draft", images.NewPreviewHandler())
+	mux.Handle("GET /projects/{id}/images/drafts/{draft}", images.NewDraftHandler())
+	mux.Handle("DELETE /projects/{id}/images/upload", images.NewRemoveUploadHandler())
 	mux.Handle("POST /projects/{id}/images", images.NewSaveHandler())
 	mux.Handle("POST /projects/{id}/images/{image}/select", images.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/images/{image}", images.NewDeleteHandler())

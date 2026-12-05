@@ -1,0 +1,155 @@
+package illustration
+
+import (
+	"github.com/ryotaro612/petshop/layout"
+	"github.com/ryotaro612/petshop/project"
+)
+
+// body is step 2: the upload form with its optional edits, the draft to
+// check before saving, and the project's stored images.
+templ body(p project.Project, images []storedImage, selected, uploadName string, dr draft, hasDraft bool) {
+	@layout.Stylesheet("project.css")
+	@layout.Stylesheet("illustration.css")
+	<h1 class="cds--type-heading-04">{ p.Name }</h1>
+	@project.StepIndicator(p, 2)
+	@uploadForm(p, uploadName, dr, hasDraft)
+	@imageList(p, images, selected)
+	@project.StepNav(p, 2)
+}
+
+// uploadForm takes an image and the edits to apply. Carbon's file uploader
+// starts processing as soon as a file is chosen, so choosing a file or
+// changing an edit posts the form, and the file item shows Carbon's loading
+// state while $imageStatus is 'active'; each response resets it. The
+// preview and its Save and Discard buttons close the form.
+templ uploadForm(p project.Project, uploadName string, dr draft, hasDraft bool) {
+	// A white panel (Carbon's base tile, one layer up) marks what the user enters.
+	<cds-tile class="input-panel image-upload-panel">
+		<form
+			id="image-upload-form"
+			class="image-upload-form"
+			enctype="multipart/form-data"
+			data-signals={ uploadSignals(uploadName) }
+			data-on:submit__prevent={ "$imageStatus = 'active'; @post('" + Path(p.ProjectID) + "/draft', {contentType: 'form'})" }
+			data-on:cds-checkbox-changed="$imageFile && el.requestSubmit()"
+		>
+			<h2 class="cds--type-heading-03">New image</h2>
+			<cds-file-uploader label-title="Image file" label-description="PNG, JPEG or WebP, up to 20 MB.">
+				// The uploader's own file input sits in shadow DOM, outside the form,
+				// so the chosen file is copied into the hidden input the form posts.
+				<cds-file-uploader-button
+					button-kind="tertiary"
+					size="md"
+					data-attr:disabled="$imageStatus == 'active'"
+					accept="image/png image/jpeg image/webp"
+					data-on:cds-file-uploader-button-changed="const t = new DataTransfer(); evt.detail.addedFiles.slice(0, 1).forEach(f => t.items.add(f)); if (t.files.length) { document.getElementById('image-file').files = t.files; $imageFile = t.files[0].name; el.closest('form').requestSubmit() }"
+				>Add image</cds-file-uploader-button>
+				<cds-file-uploader-item
+					size="md"
+					icon-description="Remove the image"
+					style="display: none"
+					data-show="$imageFile != ''"
+					data-text="$imageFile"
+					data-attr:state="$imageStatus == 'active' ? 'uploading' : 'edit'"
+					data-on:cds-file-uploader-item-deleted={ "document.getElementById('image-file').value = ''; $imageFile = ''; @delete('" + Path(p.ProjectID) + "/upload')" }
+				></cds-file-uploader-item>
+			</cds-file-uploader>
+			<input id="image-file" name="image" type="file" hidden/>
+			<cds-checkbox-group legend-text="Edits (optional)">
+				// Read-only, not disabled, while the edits run, so one preview runs
+				// at a time: a disabled cds-checkbox leaves its value out of the
+				// form, and Datastar may read the form after the signal changes.
+				<cds-checkbox id="image-transparent" name="transparent" checked?={ hasDraft && dr.Transparent } data-attr:readonly="$imageStatus == 'active'">Remove background</cds-checkbox>
+				<cds-checkbox id="image-fill" name="fill" checked?={ hasDraft && dr.Key != "" } data-attr:readonly="$imageStatus == 'active'">Add chroma key background</cds-checkbox>
+			</cds-checkbox-group>
+			@draftSection(p, dr, hasDraft, notice{})
+		</form>
+	</cds-tile>
+}
+
+// notice is an error shown above the form's buttons, as Carbon places
+// errors in forms; empty when there is none.
+type notice struct {
+	title, text string
+}
+
+// draftSection is the edited upload, so a flaw in the cut-out shows before
+// it is saved and repeated in every video, with the form's Save and Discard
+// buttons. Its frame keeps its size without a draft, so a preview arriving
+// moves nothing; the key color line shows only with a fill.
+templ draftSection(p project.Project, dr draft, hasDraft bool, n notice) {
+	<div id="image-draft" class="image-draft">
+		<p class="image-draft-label cds--type-label-01">Preview</p>
+		<div class="image-draft-frame">
+			if hasDraft {
+				<img src={ draftURL(p, dr) } alt={ dr.Name + " after the edits" }/>
+			} else {
+				<p class="cds--type-helper-text-01">Add an image to see it here.</p>
+			}
+			// Covers the frame while the edits run, so the old preview is not
+			// mistaken for the new one; Carbon's loading indicator is for a
+			// section processing for seconds.
+			<div class="image-draft-loading" style="display: none" data-show="$imageStatus == 'active'">
+				<cds-loading active description="Processing the image"></cds-loading>
+			</div>
+		</div>
+		if hasDraft && dr.Key != "" {
+			// Hidden with the preview it describes while the edits run.
+			<p class="image-key" data-show="$imageStatus != 'active'">
+				<span class="image-key-swatch" style={ "background: " + dr.Key }></span>
+				Key color { dr.Key }
+			</p>
+		}
+		if n.text != "" {
+			<cds-inline-notification kind="error" hide-close-button title={ n.title } subtitle={ n.text }></cds-inline-notification>
+		}
+		<div class="image-draft-actions">
+			// Disabled without a draft, and while edits run, so the draft being
+			// replaced cannot be saved or discarded.
+			<cds-button kind="primary" disabled?={ !hasDraft } data-attr:disabled={ draftBusy(hasDraft) } data-on:click={ "@post('" + Path(p.ProjectID) + "', {contentType: 'form'})" }>Save</cds-button>
+			<cds-button kind="secondary" disabled?={ !hasDraft } data-attr:disabled={ draftBusy(hasDraft) } data-on:click={ "@delete('" + Path(p.ProjectID) + "/upload')" }>Discard</cds-button>
+		</div>
+	</div>
+}
+
+// imageList is the project's saved images, newest first; the selected one
+// is step 3's input.
+templ imageList(p project.Project, images []storedImage, selected string) {
+	<section id="project-images" class="project-images">
+		<h2 class="cds--type-heading-03">Saved images</h2>
+		if len(images) == 0 {
+			<p>No images yet. Add an image, then save it.</p>
+		}
+		<ul class="image-tiles">
+			for _, img := range images {
+				<li id={ "image-" + img.ImageID } class="image-tile">
+					<img src={ "/images/" + img.ImageID } alt={ img.Name }/>
+					<div class="image-tile-actions">
+						// Choosing the image is the tile's main action, so it stays visible;
+						// Delete sits in the overflow menu, as on the project tiles.
+						if img.ImageID == selected {
+							<cds-tag type="green" size="sm">Selected for the video</cds-tag>
+						} else {
+							<cds-button kind="ghost" size="sm" data-on:click={ "@post('" + Path(p.ProjectID) + "/" + img.ImageID + "/select')" }>Use for the video</cds-button>
+						}
+						<cds-overflow-menu class="image-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
+							@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
+							<cds-menu>
+								<cds-menu-item label="Delete" data-on:click={ "@delete('" + Path(p.ProjectID) + "/" + img.ImageID + "')" }>
+									@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
+								</cds-menu-item>
+							</cds-menu>
+						</cds-overflow-menu>
+					</div>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+// listMessage replaces the list with why it cannot be shown.
+templ listMessage(text string) {
+	<section id="project-images" class="project-images">
+		<cds-inline-notification kind="error" hide-close-button title="Could not show the images" subtitle={ text }></cds-inline-notification>
+	</section>
+}
