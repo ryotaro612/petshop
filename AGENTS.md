@@ -19,8 +19,9 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
 - Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage: a library requires it, the value holds a lock, or it must be shared, like the one `*http.Client` the app uses for every outgoing call.
-- Keep SQL in a store, as in `project.Store`, not in handlers, so handlers deal only with requests and templates; the store logs its own failures with the logger `main` creates, so each failure is logged once. `app/generate.go` predates this rule.
+- Keep SQL in a store, as in `project.Store`, not in handlers, so handlers deal only with requests and templates; the store logs its own failures with the logger `main` creates, so each failure is logged once.
 - Name packages with one lowercase word and nest a part of a feature under it (`project/naming`) instead of a compound name such as `newproject`; pick names that do not stutter at the call site (`naming.NewCreateHandler`, not `naming.NewNamingHandler`), as Go's naming guidance says.
+- Build links to a project's step pages from `project/path.go` (`NewPath`, `NamePath`, `ImagePath`), not from literal strings, so each path is written once; the paths live in `project`, not in the step packages, because the step indicator in `project` links to every step and the step packages already import `project`.
 - Name a file after the page or operation it serves (`list.go`, `search.go`, `delete.go`), and give its template and tests the same name (`delete.templ`, `delete_test.go`), so each handler's code and tests sit side by side.
 - Node.js is allowed only at build time (Vite bundles Carbon into the binary). Do not add a Node.js runtime dependency or Python tooling other than rembg, which is installed with a plain venv, not uv.
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
