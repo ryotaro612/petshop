@@ -5,6 +5,7 @@ package test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
@@ -14,19 +15,23 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"testing"
 	"uuid"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/ryotaro612/petshop/app"
 	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/project/video/videotest"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
 var (
 	baseURL string
-	browser playwright.Browser
-	expect  = playwright.NewPlaywrightAssertions()
+	// videoJobs are the inputs of the video jobs the fake Runpod accepted.
+	videoJobs = jobs{inputs: map[string]runpod.VideoInput{}}
+	browser   playwright.Browser
+	expect    = playwright.NewPlaywrightAssertions()
 	// anyValue matches an attribute that is present, whatever its value.
 	anyValue = regexp.MustCompile(`.*`)
 )
@@ -49,15 +54,24 @@ func run(m *testing.M) int {
 	}
 	defer db.Close()
 	// No Runpod key: the tests must never send paid requests.
-	// A fake Runpod answers the balance, so the tests never call the real API.
+	// A fake Runpod answers the balance and accepts video jobs, which stay
+	// queued, so the tests never call the real API.
 	fakeRunpod := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"balanceAmount": 42.18, "billingMode": "PREPAID"}`))
+		switch r.URL.Path {
+		case "/wan-2-5/run":
+			var body struct{ Input runpod.VideoInput }
+			json.NewDecoder(r.Body).Decode(&body)
+			fmt.Fprintf(w, `{"id": "job-%d", "status": "IN_QUEUE"}`, videoJobs.add(body.Input))
+		default:
+			w.Write([]byte(`{"balanceAmount": 42.18, "billingMode": "PREPAID", "status": "IN_QUEUE"}`))
+		}
 	}))
 	defer fakeRunpod.Close()
 	client := runpod.New("test-key", fakeRunpod.Client())
 	client.BaseURL = fakeRunpod.URL
+	client.PublicURL = fakeRunpod.URL
 	// TestMain has no t.Context(); the server lives until run returns.
-	sut := httptest.NewServer(app.NewMux(client, db, slog.New(slog.DiscardHandler), "rembg"))
+	sut := httptest.NewServer(app.NewMux(client, videotest.NewLender("https://r2.example"), db, slog.New(slog.DiscardHandler), "rembg"))
 	defer sut.Close()
 	baseURL = sut.URL
 
@@ -538,5 +552,112 @@ func TestRemoveFileDiscardsPreview(t *testing.T) {
 	}
 	if err := expect.Locator(page.Locator(`#image-draft cds-button[kind="primary"]`)).ToHaveAttribute("disabled", ""); err != nil {
 		t.Errorf("Save after removing the file: %v", err)
+	}
+}
+
+// jobs records the fake Runpod's video jobs by prompt, since the tests run
+// in parallel against one server.
+type jobs struct {
+	mu     sync.Mutex
+	inputs map[string]runpod.VideoInput
+	count  int
+}
+
+// add records in and returns a number for its job id, unique on the server.
+func (j *jobs) add(in runpod.VideoInput) int {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.inputs[in.Prompt] = in
+	j.count++
+	return j.count
+}
+
+// sent returns the job sent with prompt, and false if none was.
+func (j *jobs) sent(prompt string) (runpod.VideoInput, bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	in, ok := j.inputs[prompt]
+	return in, ok
+}
+
+// selectedImage starts a project and saves and selects an image in step 2,
+// leaving the page on step 2.
+func selectedImage(t *testing.T, name string) playwright.Page {
+	t.Helper()
+	page, _ := newProject(t, name)
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Image"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	chooser, err := page.ExpectFileChooser(func() error {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Add image"}).Click()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := chooser.SetFiles([]playwright.InputFile{{Name: "dot.png", MimeType: "image/png", Buffer: transparentPNG(t)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft img")).ToBeVisible(); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Locator("#image-draft").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Use for the video"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#project-images")).ToContainText("Selected for the video"); err != nil {
+		t.Fatal(err)
+	}
+	return page
+}
+
+// TestVideoStep covers what needs a browser in step 3: Carbon's textarea,
+// radio buttons and text input joining the form Datastar posts, and Reuse
+// filling the form from an earlier video.
+func TestVideoStep(t *testing.T) {
+	t.Parallel()
+	page := selectedImage(t, uniqueName(t, "e2e video"))
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Video"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	prompt := "She waves " + uuid.NewV4().String()[:8]
+	if err := page.GetByLabel("Prompt", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(prompt); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByText("1080p").Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator(".video-estimate")).ToHaveText("Estimated cost: $0.45 for a 3 s video"); err != nil {
+		t.Error(err)
+	}
+	if err := page.GetByLabel("Seed (optional)").Fill("42"); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Generate"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	tile := page.Locator(".video-tile").Filter(playwright.LocatorFilterOptions{HasText: prompt})
+	if err := expect.Locator(tile).ToContainText("1080p · 3 s · seed 42"); err != nil {
+		t.Fatal(err)
+	}
+	if in, ok := videoJobs.sent(prompt); !ok || in.Resolution != "1080p" || in.Seed != 42 {
+		t.Errorf("Generate sent %+v, %v; want the prompt at 1080p with seed 42", in, ok)
+	}
+	// Reuse copies the earlier video's settings back into the form.
+	if err := page.GetByLabel("Seed (optional)").Fill(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tile.Locator("cds-overflow-menu").Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Reuse prompt and seed"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.GetByLabel("Seed (optional)")).ToHaveValue("42"); err != nil {
+		t.Error(err)
+	}
+	if err := expect.Locator(page.GetByLabel("Prompt", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue(prompt); err != nil {
+		t.Error(err)
 	}
 }
