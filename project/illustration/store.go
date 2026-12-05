@@ -29,6 +29,19 @@ type storedImage struct {
 	Name    string `db:"name"`
 }
 
+// errNotFound is what a lookup returns when the row does not exist; it is
+// not logged, since it is an answer rather than a failure.
+var errNotFound = errors.New("not found")
+
+// found returns errNotFound for a missing row, and otherwise err, logged as
+// op's failure when there is one.
+func (s Store) found(ctx context.Context, op string, err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return errNotFound
+	}
+	return s.logged(ctx, op, err)
+}
+
 // logged logs err, when there is one, as op's failure and returns it.
 func (s Store) logged(ctx context.Context, op string, err error) error {
 	if err != nil {
@@ -37,35 +50,36 @@ func (s Store) logged(ctx context.Context, op string, err error) error {
 	return err
 }
 
-// list returns the project's images, newest first, and the selected one's id,
-// empty when none is selected.
-func (s Store) list(ctx context.Context, projectID string) ([]storedImage, string, error) {
-	var images []storedImage
-	err := s.db.SelectContext(ctx, &images,
+// gallery is a project's saved images and which one is selected.
+type gallery struct {
+	// Images are newest first.
+	Images []storedImage
+	// Selected is the selected image's id, empty when none is selected.
+	Selected string
+}
+
+// list returns the project's saved images and the selection.
+func (s Store) list(ctx context.Context, projectID string) (gallery, error) {
+	var g gallery
+	err := s.db.SelectContext(ctx, &g.Images,
 		`SELECT image_id, name FROM images WHERE project_id = ?
 		ORDER BY created_at DESC, image_id DESC`, projectID)
 	if err != nil {
-		return nil, "", s.logged(ctx, "list images", err)
+		return gallery{}, s.logged(ctx, "list images", err)
 	}
-	var selected string
-	err = s.db.GetContext(ctx, &selected,
+	err = s.db.GetContext(ctx, &g.Selected,
 		"SELECT image_id FROM selected_images WHERE project_id = ?", projectID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return images, "", nil
+		return g, nil
 	}
-	return images, selected, s.logged(ctx, "load the selected image", err)
+	return g, s.logged(ctx, "load the selected image", err)
 }
 
-// data returns the bytes of the image with id; ok is false when there is none.
-func (s Store) data(ctx context.Context, id string) (data []byte, ok bool, err error) {
-	err = s.db.GetContext(ctx, &data, "SELECT data FROM images WHERE image_id = ?", id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, s.logged(ctx, "load image", err)
-	}
-	return data, true, nil
+// data returns the bytes of the image with id, or errNotFound.
+func (s Store) data(ctx context.Context, id string) ([]byte, error) {
+	var data []byte
+	err := s.db.GetContext(ctx, &data, "SELECT data FROM images WHERE image_id = ?", id)
+	return data, s.found(ctx, "load image", err)
 }
 
 // choose selects the project's image with id as the input of step 3; the
@@ -110,13 +124,11 @@ func (s Store) replaceUpload(ctx context.Context, projectID string, u upload) er
 	}))
 }
 
-// currentUpload returns the project's upload; ok is false when there is none.
-func (s Store) currentUpload(ctx context.Context, projectID string) (u upload, ok bool, err error) {
-	err = s.db.GetContext(ctx, &u, "SELECT name, data FROM image_uploads WHERE project_id = ?", projectID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return upload{}, false, nil
-	}
-	return u, err == nil, s.logged(ctx, "load upload", err)
+// currentUpload returns the project's upload, or errNotFound.
+func (s Store) currentUpload(ctx context.Context, projectID string) (upload, error) {
+	var u upload
+	err := s.db.GetContext(ctx, &u, "SELECT name, data FROM image_uploads WHERE project_id = ?", projectID)
+	return u, s.found(ctx, "load upload", err)
 }
 
 // removeUpload deletes the project's upload and, through the foreign key,
@@ -130,27 +142,23 @@ func (s Store) removeUpload(ctx context.Context, projectID string) error {
 const draftColumns = `d.image_draft_id, u.name, d.transparent, COALESCE(d.key_color, '') AS key_color
 	FROM image_drafts d JOIN image_uploads u ON u.project_id = d.project_id`
 
-// draftFor returns the project's draft with the edits e; ok is false when
-// there is none yet.
-func (s Store) draftFor(ctx context.Context, projectID string, e retouch.Edits) (dr draft, ok bool, err error) {
-	err = s.db.GetContext(ctx, &dr, "SELECT "+draftColumns+`
+// draftFor returns the project's draft with the edits e, or errNotFound
+// when there is none yet.
+func (s Store) draftFor(ctx context.Context, projectID string, e retouch.Edits) (draft, error) {
+	var dr draft
+	err := s.db.GetContext(ctx, &dr, "SELECT "+draftColumns+`
 		WHERE d.project_id = ? AND d.transparent = ? AND (d.key_color IS NOT NULL) = ?`,
 		projectID, e.Transparent, e.Fill)
-	if errors.Is(err, sql.ErrNoRows) {
-		return draft{}, false, nil
-	}
-	return dr, err == nil, s.logged(ctx, "load draft", err)
+	return dr, s.found(ctx, "load draft", err)
 }
 
 // latestDraft returns the project's newest draft, which the page shows after
-// a reload; ok is false when there is none.
-func (s Store) latestDraft(ctx context.Context, projectID string) (dr draft, ok bool, err error) {
-	err = s.db.GetContext(ctx, &dr, "SELECT "+draftColumns+`
+// a reload, or errNotFound.
+func (s Store) latestDraft(ctx context.Context, projectID string) (draft, error) {
+	var dr draft
+	err := s.db.GetContext(ctx, &dr, "SELECT "+draftColumns+`
 		WHERE d.project_id = ? ORDER BY d.image_draft_id DESC LIMIT 1`, projectID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return draft{}, false, nil
-	}
-	return dr, err == nil, s.logged(ctx, "load draft", err)
+	return dr, s.found(ctx, "load draft", err)
 }
 
 // addDraft keeps data as the project's draft with the edits e and key, the
@@ -166,15 +174,13 @@ func (s Store) addDraft(ctx context.Context, projectID string, e retouch.Edits, 
 	return s.logged(ctx, "store draft", err)
 }
 
-// draftData returns the bytes of the project's draft with id; ok is false
-// when there is none.
-func (s Store) draftData(ctx context.Context, projectID, id string) (data []byte, ok bool, err error) {
-	err = s.db.GetContext(ctx, &data,
+// draftData returns the bytes of the project's draft with id, or
+// errNotFound.
+func (s Store) draftData(ctx context.Context, projectID, id string) ([]byte, error) {
+	var data []byte
+	err := s.db.GetContext(ctx, &data,
 		"SELECT data FROM image_drafts WHERE image_draft_id = ? AND project_id = ?", id, projectID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, nil
-	}
-	return data, err == nil, s.logged(ctx, "load draft", err)
+	return data, s.found(ctx, "load draft", err)
 }
 
 // save stores the project's draft with the edits e as a new image and deletes

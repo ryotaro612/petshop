@@ -26,7 +26,7 @@ var imageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/w
 func (s Step) NewPreviewHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Read the upload before the response starts.
-		u, hasFile, problem := readUpload(w, r)
+		u, uploadErr := readUpload(w, r)
 		e := postedEdits(r)
 		p, ok := project.Load(w, r, s.projects)
 		if !ok {
@@ -34,11 +34,11 @@ func (s Step) NewPreviewHandler() http.Handler {
 		}
 		sse := datastar.NewSSE(w, r)
 		defer sse.MarshalAndPatchSignals(map[string]string{"imageStatus": ""})
-		if problem != "" {
-			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, problem}))
+		if errors.Is(uploadErr, errBadUpload) {
+			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, "Choose a PNG, JPEG or WebP image of up to 20 MB."}))
 			return
 		}
-		if hasFile {
+		if uploadErr == nil {
 			if err := s.images.replaceUpload(r.Context(), p.ProjectID, u); err != nil {
 				sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, tryAgain}))
 				return
@@ -46,15 +46,15 @@ func (s Step) NewPreviewHandler() http.Handler {
 			// The file is kept now; the edits that follow post without it.
 			sse.ExecuteScript(clearFileInput)
 		}
-		dr, ok, err := s.previews.preview(r.Context(), p.ProjectID, e)
+		dr, err := s.previews.preview(r.Context(), p.ProjectID, e)
 		switch {
 		case errors.Is(err, errEdit):
 			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, editProblem(e)}))
-		case err != nil:
-			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, tryAgain}))
-		case !ok:
+		case errors.Is(err, errNotFound):
 			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, "Add an image first."}))
 			sse.MarshalAndPatchSignals(clearedUpload)
+		case err != nil:
+			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{previewFailed, tryAgain}))
 		default:
 			sse.PatchElementTempl(draftSection(p, dr, true, notice{}))
 		}
@@ -71,41 +71,41 @@ type previewer struct {
 var errEdit = errors.New("edit image")
 
 // preview returns the project's draft with the edits e, making and storing
-// it from the upload when it is new; ok is false when there is no upload. A
-// filled transparent draft starts from the transparent one when it exists,
+// it from the upload when it is new, or errNotFound when there is no upload.
+// A filled transparent draft starts from the transparent one when it exists,
 // so rembg runs at most once per upload.
-func (p previewer) preview(ctx context.Context, projectID string, e retouch.Edits) (draft, bool, error) {
-	if dr, ok, err := p.images.draftFor(ctx, projectID, e); err != nil || ok {
-		return dr, ok, err
+func (p previewer) preview(ctx context.Context, projectID string, e retouch.Edits) (draft, error) {
+	if dr, err := p.images.draftFor(ctx, projectID, e); !errors.Is(err, errNotFound) {
+		return dr, err
 	}
-	u, ok, err := p.images.currentUpload(ctx, projectID)
-	if err != nil || !ok {
-		return draft{}, ok, err
+	u, err := p.images.currentUpload(ctx, projectID)
+	if err != nil {
+		return draft{}, err
 	}
 	data, todo := u.Data, e
 	if e.Transparent && e.Fill {
-		t, ok, err := p.images.draftFor(ctx, projectID, retouch.Edits{Transparent: true})
-		if err != nil {
-			return draft{}, false, err
-		}
-		if ok {
-			if data, _, err = p.images.draftData(ctx, projectID, t.ID); err != nil {
-				return draft{}, false, err
+		t, err := p.images.draftFor(ctx, projectID, retouch.Edits{Transparent: true})
+		switch {
+		case err == nil:
+			if data, err = p.images.draftData(ctx, projectID, t.ID); err != nil {
+				return draft{}, err
 			}
 			todo = retouch.Edits{Fill: true}
+		case !errors.Is(err, errNotFound):
+			return draft{}, err
 		}
 	}
-	out, key, err := p.editor.Apply(ctx, data, todo)
+	out, err := p.editor.Apply(ctx, data, todo)
 	if err != nil {
 		p.images.logged(ctx, "edit image", err)
-		return draft{}, false, fmt.Errorf("%w: %w", errEdit, err)
+		return draft{}, fmt.Errorf("%w: %w", errEdit, err)
 	}
 	keyHex := ""
-	if key != nil {
-		keyHex = hex(*key)
+	if out.Key != nil {
+		keyHex = hex(*out.Key)
 	}
-	if err := p.images.addDraft(ctx, projectID, e, keyHex, out); err != nil {
-		return draft{}, false, err
+	if err := p.images.addDraft(ctx, projectID, e, keyHex, out.Data); err != nil {
+		return draft{}, err
 	}
 	return p.images.draftFor(ctx, projectID, e)
 }
@@ -126,23 +126,26 @@ func editProblem(e retouch.Edits) string {
 	return "Could not read the image. Try another PNG, JPEG or WebP file."
 }
 
-// readUpload reads the form's "image" file; hasFile is false when the form
-// carries none, and problem is a message for the user when the file is too
-// large or not a PNG, JPEG or WebP image.
-func readUpload(w http.ResponseWriter, r *http.Request) (u upload, hasFile bool, problem string) {
-	const msg = "Choose a PNG, JPEG or WebP image of up to 20 MB."
+// errBadUpload is readUpload's answer to a file that is too large or not a
+// PNG, JPEG or WebP image.
+var errBadUpload = errors.New("bad upload")
+
+// readUpload reads the form's "image" file. It returns http.ErrMissingFile
+// when the form carries none, and errBadUpload for a file the video model
+// cannot take.
+func readUpload(w http.ResponseWriter, r *http.Request) (upload, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxImageBytes+1<<20)
 	file, header, err := r.FormFile("image")
 	if errors.Is(err, http.ErrMissingFile) {
-		return upload{}, false, ""
+		return upload{}, err
 	}
 	if err != nil {
-		return upload{}, false, msg
+		return upload{}, errBadUpload
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxImageBytes+1))
 	if err != nil || len(data) > maxImageBytes || !imageTypes[http.DetectContentType(data)] {
-		return upload{}, false, msg
+		return upload{}, errBadUpload
 	}
-	return upload{Name: header.Filename, Data: data}, true, ""
+	return upload{Name: header.Filename, Data: data}, nil
 }

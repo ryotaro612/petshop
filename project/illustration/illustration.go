@@ -5,6 +5,7 @@ package illustration
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -41,22 +42,22 @@ func (s Step) NewPageHandler() http.Handler {
 		if !ok {
 			return
 		}
-		images, selected, err := s.images.list(r.Context(), p.ProjectID)
+		g, err := s.images.list(r.Context(), p.ProjectID)
 		if err != nil {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
-		u, _, err := s.images.currentUpload(r.Context(), p.ProjectID)
-		if err != nil {
+		u, err := s.images.currentUpload(r.Context(), p.ProjectID)
+		if err != nil && !errors.Is(err, errNotFound) {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
-		dr, hasDraft, err := s.images.latestDraft(r.Context(), p.ProjectID)
-		if err != nil {
+		dr, err := s.images.latestDraft(r.Context(), p.ProjectID)
+		if err != nil && !errors.Is(err, errNotFound) {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
-		layout.Serve(w, r, Path(p.ProjectID), p.Name, body(p, images, selected, u.Name, dr, hasDraft))
+		layout.Serve(w, r, Path(p.ProjectID), p.Name, body(p, g.Images, g.Selected, u.Name, dr, err == nil))
 	})
 }
 
@@ -79,8 +80,8 @@ var clearedUpload = map[string]string{"imageFile": ""}
 // NewDraftHandler serves the project's draft named by {draft}.
 func (s Step) NewDraftHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, ok, err := s.images.draftData(r.Context(), r.PathValue("id"), r.PathValue("draft"))
-		serveBytes(w, r, data, ok, err)
+		data, err := s.images.draftData(r.Context(), r.PathValue("id"), r.PathValue("draft"))
+		serveBytes(w, r, data, err)
 	})
 }
 
@@ -117,8 +118,8 @@ func (s Step) NewSaveHandler() http.Handler {
 		saved, err := s.images.save(r.Context(), p.ProjectID, e)
 		switch {
 		case err != nil:
-			dr, ok, _ := s.images.draftFor(r.Context(), p.ProjectID, e)
-			sse.PatchElementTempl(draftSection(p, dr, ok, notice{"Could not save the image", tryAgain}))
+			dr, err := s.images.draftFor(r.Context(), p.ProjectID, e)
+			sse.PatchElementTempl(draftSection(p, dr, err == nil, notice{"Could not save the image", tryAgain}))
 			return
 		case !saved:
 			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{"Could not save the image", "The preview is no longer available. Add the image again."}))
@@ -165,29 +166,29 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 
 // patchList shows the project's stored images.
 func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
-	images, selected, err := s.images.list(r.Context(), p.ProjectID)
+	g, err := s.images.list(r.Context(), p.ProjectID)
 	if err != nil {
 		sse.PatchElementTempl(listMessage("Could not load the images. Reload the page."))
 		return
 	}
-	sse.PatchElementTempl(imageList(p, images, selected))
+	sse.PatchElementTempl(imageList(p, g.Images, g.Selected))
 }
 
 // NewImageHandler serves a stored image at /images/{image}.
 func (s Step) NewImageHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, ok, err := s.images.data(r.Context(), r.PathValue("image"))
-		serveBytes(w, r, data, ok, err)
+		data, err := s.images.data(r.Context(), r.PathValue("image"))
+		serveBytes(w, r, data, err)
 	})
 }
 
 // serveBytes answers with image bytes, or the 404 or 500 page.
-func serveBytes(w http.ResponseWriter, r *http.Request, data []byte, ok bool, err error) {
+func serveBytes(w http.ResponseWriter, r *http.Request, data []byte, err error) {
 	switch {
+	case errors.Is(err, errNotFound):
+		errorpage.Serve(w, r, http.StatusNotFound)
 	case err != nil:
 		errorpage.Serve(w, r, http.StatusInternalServerError)
-	case !ok:
-		errorpage.Serve(w, r, http.StatusNotFound)
 	default:
 		w.Header().Set("Content-Type", http.DetectContentType(data))
 		w.Write(data)

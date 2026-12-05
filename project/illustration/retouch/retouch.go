@@ -43,22 +43,30 @@ func NewEditor(rembgPath string) Editor {
 	return Editor{rembg: NewRembg(rembgPath)}
 }
 
-// Apply returns data with the edits e applied, and the key color when the
-// fill ran. Without edits it returns data unchanged, in its own format.
-func (ed Editor) Apply(ctx context.Context, data []byte, e Edits) ([]byte, *color.NRGBA, error) {
+// Result is an image after Apply.
+type Result struct {
+	// Data is the edited image.
+	Data []byte
+	// Key is the color the fill painted, nil when the fill did not run.
+	Key *color.NRGBA
+}
+
+// Apply returns data with the edits e applied. Without edits it returns data
+// unchanged, in its own format.
+func (ed Editor) Apply(ctx context.Context, data []byte, e Edits) (Result, error) {
 	if e.Transparent {
 		out, err := ed.rembg.RemoveBackground(ctx, data)
 		if err != nil {
-			return nil, nil, err
+			return Result{}, err
 		}
 		data = out
 	}
 	if !e.Fill {
-		return data, nil, nil
+		return Result{Data: data}, nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, nil, fmt.Errorf("decode: %w", err)
+		return Result{}, fmt.Errorf("decode: %w", err)
 	}
 	rgba := image.NewNRGBA(img.Bounds())
 	draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
@@ -66,9 +74,9 @@ func (ed Editor) Apply(ctx context.Context, data []byte, e Edits) ([]byte, *colo
 	fill(rgba, key)
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, rgba); err != nil {
-		return nil, nil, fmt.Errorf("encode: %w", err)
+		return Result{}, fmt.Errorf("encode: %w", err)
 	}
-	return buf.Bytes(), &key, nil
+	return Result{Data: buf.Bytes(), Key: &key}, nil
 }
 
 // keyColor returns the candidate farthest from every color in the
