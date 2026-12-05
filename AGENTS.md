@@ -19,6 +19,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
 - Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage: a library requires it, the value holds a lock, or it must be shared, like the one `*http.Client` the app uses for every outgoing call.
+- Return at most two values. Report a missing row as a sentinel error (`errNotFound`) rather than an extra `ok bool`, and group other results in a struct (`retouch.Result`).
 - Keep SQL in a store, as in `project.Store`, not in handlers, so handlers deal only with requests and templates; the store logs its own failures with the logger `main` creates, so each failure is logged once.
 - Name packages with one lowercase word and nest a part of a feature under it (`project/naming`) instead of a compound name such as `newproject`; pick names that do not stutter at the call site (`naming.NewCreateHandler`, not `naming.NewNamingHandler`), as Go's naming guidance says.
 - Build links to a project's step pages from `project/path.go` (`NewPath`, `NamePath`, `ImagePath`), not from literal strings, so each path is written once; the paths live in `project`, not in the step packages, because the step indicator in `project` links to every step and the step packages already import `project`.
