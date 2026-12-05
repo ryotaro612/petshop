@@ -1,0 +1,111 @@
+/* Step 2 page styles (/projects/{id}/images): the form with its preview, and the saved images.
+   make copies this file to app/static/illustration.css, which the binary embeds and the page links. */
+
+/* 2rem between the uploader and the checkboxes, as Carbon's form and checkbox usage recommend. */
+.image-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.image-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.image-draft-label {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.image-key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.image-key-swatch {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 1px solid var(--cds-border-strong);
+}
+
+/* A fixed frame, so the preview arriving moves nothing; transparent pixels show the field color. */
+.image-draft-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: var(--cds-field);
+  color: var(--cds-text-helper);
+}
+
+/* Out of the flow, so the image's own size cannot stretch the frame. */
+.image-draft-frame img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* The loading indicator over the whole frame, on the frame's own color, so the image under it is hidden. */
+.image-draft-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cds-field);
+}
+
+/* 48px before the buttons (the 0.5rem gap plus this margin), as Carbon's forms pattern spaces the last input from the button group. */
+.image-draft-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.project-images {
+  margin-bottom: 2rem;
+}
+
+.image-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, calc(50% - 0.5rem)), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Second layer, on the Gray 10 content area: White. */
+.image-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--cds-layer-02);
+}
+
+.image-tile img {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--cds-layer-03);
+}
+
+/* The tag on the left, the menu always on the right. */
+.image-tile-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+}
+
+.image-tile-menu {
+  margin-inline-start: auto;
+}
