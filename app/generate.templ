@@ -7,22 +7,6 @@ import (
 	"github.com/ryotaro612/petshop/runpod"
 )
 
-// imagePreview replaces #image-preview after an upload and sets $imageId.
-templ imagePreview(id, name string) {
-	<div id="image-preview" data-signals:image-id={ "'" + id + "'" }>
-		<img src={ "/images/" + id } alt={ name }/>
-	</div>
-}
-
-templ imagePreviewMessage(text string) {
-	<div id="image-preview">
-		<p>{ text }</p>
-	</div>
-}
-
-// estimate replaces #estimate with the durations the model allows and the
-// price of the chosen one. It also writes the duration back to $duration, in
-// case the requested one was not allowed.
 templ estimate(model runpod.Model, duration int, price float64) {
 	<div id="estimate" data-signals:duration={ strconv.Itoa(duration) }>
 		<label for="duration">Length (seconds)</label>

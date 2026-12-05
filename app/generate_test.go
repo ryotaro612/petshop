@@ -1,19 +1,11 @@
 package app
 
 import (
-	"bytes"
-	"image"
-	"image/color"
-	"image/png"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/ryotaro612/petshop/db/dbtest"
 )
 
 func TestNewEstimateHandler(t *testing.T) {
@@ -47,77 +39,4 @@ func TestNewEstimateHandler(t *testing.T) {
 			}
 		})
 	}
-}
-
-func pngBytes(t *testing.T) []byte {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	img.Set(0, 0, color.RGBA{R: 255, A: 255})
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
-// upload posts content as the form's "image" file to sut.
-func upload(t *testing.T, sut http.Handler, name string, content []byte) string {
-	t.Helper()
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	part, err := form.CreateFormFile("image", name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	part.Write(content)
-	form.Close()
-	req := httptest.NewRequest(http.MethodPost, "/generate/image", &body).WithContext(t.Context())
-	req.Header.Set("Content-Type", form.FormDataContentType())
-	rec := httptest.NewRecorder()
-	sut.ServeHTTP(rec, req)
-	return rec.Body.String()
-}
-
-func TestImageUpload(t *testing.T) {
-	t.Parallel()
-
-	t.Run("stores a PNG and serves it back", func(t *testing.T) {
-		t.Parallel()
-		db := dbtest.Open(t)
-		data := pngBytes(t)
-		body := upload(t, NewImageUploadHandler(db), "girl.png", data)
-		m := regexp.MustCompile(`src="/images/([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"`).FindStringSubmatch(body)
-		if m == nil || !strings.Contains(body, `data-signals:image-id="&#39;`+m[1]+`&#39;"`) {
-			t.Fatalf("POST /generate/image: body has no preview with the image id:\n%s", body)
-		}
-
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/images/"+m[1], nil).WithContext(t.Context())
-		req.SetPathValue("id", m[1])
-		sut := NewImageHandler(db)
-		sut.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || !bytes.Equal(rec.Body.Bytes(), data) {
-			t.Errorf("GET /images/%s = %d %q, %d bytes; want 200 image/png with the uploaded bytes", m[1], rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
-		}
-	})
-
-	t.Run("rejects a file that is not an image", func(t *testing.T) {
-		t.Parallel()
-		body := upload(t, NewImageUploadHandler(dbtest.Open(t)), "notes.txt", []byte("hello"))
-		if !strings.Contains(body, "Choose a PNG, JPEG or WebP image") || strings.Contains(body, "<img") {
-			t.Errorf("POST /generate/image with notes.txt: body = %s, want the format message and no preview", body)
-		}
-	})
-
-	t.Run("answers 404 for an unknown image", func(t *testing.T) {
-		t.Parallel()
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/images/missing", nil).WithContext(t.Context())
-		req.SetPathValue("id", "missing")
-		sut := NewImageHandler(dbtest.Open(t))
-		sut.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("GET /images/missing = %d, want 404", rec.Code)
-		}
-	})
 }
