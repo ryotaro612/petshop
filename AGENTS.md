@@ -19,7 +19,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Implementation
 - Keep implementations minimal; mention an extra mechanism in one line instead of building it.
 - Use values, not pointers, for our own types and receivers unless a pointer has a concrete advantage: a library requires it, the value holds a lock, or it must be shared, like the one `*http.Client` the app uses for every outgoing call.
-- Return at most two values. Report a missing row as a sentinel error (`errNotFound`) rather than an extra `ok bool`, and group other results in a struct (`retouch.Result`).
+- Return at most two values: report a missing row as a sentinel error rather than an extra `ok bool`, and group other results in a struct (`retouch.Result`).
 - Keep SQL in a store, as in `project.Store`, not in handlers, so handlers deal only with requests and templates; the store logs its own failures with the logger `main` creates, so each failure is logged once.
 - Name packages with one lowercase word and nest a part of a feature under it (`project/naming`) instead of a compound name such as `newproject`; pick names that do not stutter at the call site (`naming.NewCreateHandler`, not `naming.NewNamingHandler`), as Go's naming guidance says.
 - Build links to a project's step pages from `project/path.go` (`NewPath`, `NamePath`, `ImagePath`), not from literal strings, so each path is written once; the paths live in `project`, not in the step packages, because the step indicator in `project` links to every step and the step packages already import `project`.
@@ -28,12 +28,12 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Use Carbon Web Components for the UI: it is maintained and has the controls an editor needs. Pico CSS and Spectrum CSS were rejected as archived, Chota as unmaintained.
 - Take Datastar from its GitHub release, because the npm package's latest version is an old beta.
 - Datastar patches replace the whole target element: send it back with all its attributes and classes, give components stable ids, and patch only the parts that change so components keep their own state.
-- Answer Datastar requests through the Datastar Go SDK (`datastar.NewSSE` and its `PatchElementTempl`, `RemoveElementByID`, `ExecuteScript`), not plain HTML, because later steps stream progress over one response. Only a full page load answers with plain HTML.
+- Answer Datastar requests through the Datastar Go SDK (`datastar.NewSSE`), not plain HTML, because later steps stream progress over one response. Only a full page load answers with plain HTML.
 - Read form values and uploads before `datastar.NewSSE`, because it starts the response; `datastar.ReadSignals` reads signals only from a GET query or a JSON body, not from a form post.
-- Shut down gracefully: stop accepting, let requests in progress finish until the deadline, then exit. Once a response or job runs long (step 3's progress streams), derive request contexts from an app context with `http.Server`'s `BaseContext` and cancel it after the deadline; do not add this before something long-running exists.
+- Once a response or job runs long (step 3's progress streams), derive request contexts from an app context with `http.Server`'s `BaseContext` and cancel it after the deadline; do not add this before something long-running exists.
 - Link a page's stylesheet from the top of its body with `@layout.Stylesheet("name.css")`, not from the layout's `<head>`: the body sits in `#main`, which Datastar replaces on navigation, so the stylesheet applies only while its page is shown. Only the shared shell (`app.css`) goes in the head.
 - Answer errors with `errorpage.Serve(w, r, status)`, not `http.Error` or `http.NotFound`, so the user sees the 4xx or 5xx page; it answers a Datastar request with status 200, because Datastar applies only successful responses.
-- Answer 404 only when a store reports that the thing does not exist (`project.ErrNotFound`) and 500 for any other store error, as `project.Load` does, because a 404 page tells the user the project was deleted.
+- Answer 404 only when a store reports that the thing does not exist (`project.ErrNotFound`, or `errNotFound` in a step's store) and 500 for any other store error, as `project.Load` does, because a 404 page tells the user the thing was deleted.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
 - Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide. A presigned Cloudflare R2 URL worked with WAN 2.5; uploads stay in SQLite until this is built into the app.
