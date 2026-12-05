@@ -1,13 +1,16 @@
 package illustration
 
-import "github.com/ryotaro612/petshop/project"
+import (
+	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/illustration/gallery"
+)
 
 // uploadForm takes an image and the edits to apply. Carbon's file uploader
 // starts processing as soon as a file is chosen, so choosing a file or
 // changing an edit posts the form, and the file item shows Carbon's loading
 // state while $imageStatus is 'active'; each response resets it. The
 // preview and its Save and Discard buttons close the form.
-templ uploadForm(p project.Project, uploadName string, dr draft, hasDraft bool) {
+templ uploadForm(p project.Project, uploadName string, dr gallery.Draft, hasDraft bool) {
 	// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 	<cds-tile class="input-panel image-upload-panel">
 		<form
@@ -62,7 +65,7 @@ type notice struct {
 // it is saved and repeated in every video, with the form's Save and Discard
 // buttons. Its frame keeps its size without a draft, so a preview arriving
 // moves nothing; the key color line shows only with a fill.
-templ draftSection(p project.Project, dr draft, hasDraft bool, n notice) {
+templ draftSection(p project.Project, dr gallery.Draft, hasDraft bool, n notice) {
 	<div id="image-draft" class="image-draft">
 		<p class="image-draft-label cds--type-label-01">Preview</p>
 		<div class="image-draft-frame">
