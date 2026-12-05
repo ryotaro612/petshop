@@ -408,3 +408,103 @@ func TestDeletingTheProjectDeletesItsImages(t *testing.T) {
 		t.Errorf("GET /images/%s after deleting its project = %d, want 404", id, rec.Code)
 	}
 }
+
+// countingRembg writes a rembg stand-in like fakeRembg that also appends a
+// line to the returned file on each run.
+func countingRembg(t *testing.T) (path, runs string) {
+	t.Helper()
+	dir := t.TempDir()
+	path, runs = filepath.Join(dir, "rembg"), filepath.Join(dir, "runs")
+	script := "#!/bin/sh\necho run >> '" + runs + "'\ncp \"$2\" \"$3\"\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path, runs
+}
+
+// otherProject creates a second project in a's database and returns its id.
+func (a app) otherProject(t *testing.T) string {
+	t.Helper()
+	p, err := project.NewStore(a.db, slog.New(slog.DiscardHandler)).Create(t.Context(), "Bob walk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.ProjectID
+}
+
+func TestFillReusesTransparentDraft(t *testing.T) {
+	t.Parallel()
+	rembg, runs := countingRembg(t)
+	a := newApp(t, rembg)
+	a.preview(t, halfTransparentPNG(t), "transparent")
+
+	a.edit(t, "transparent", "fill")
+
+	got, err := os.ReadFile(runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(got), "run"); n != 1 {
+		t.Errorf("POST %s/draft with transparent and fill after a transparent preview ran rembg %d times in all, want 1", Path(a.projectID), n)
+	}
+}
+
+func TestSaveChosenEdits(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	a.preview(t, halfTransparentPNG(t))
+	a.edit(t, "fill")
+
+	body := a.postForm(t, Path(a.projectID), nil, "fill")
+
+	m := regexp.MustCompile(`/images/([0-9a-f-]{36})`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("POST %s with fill lists no saved image:\n%s", Path(a.projectID), body)
+	}
+	img, err := png.Decode(a.do(t, http.MethodGet, "/images/"+m[1], nil, "").Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := color.NRGBAModel.Convert(img.At(0, 0)); got != (color.NRGBA{0, 255, 255, 255}) {
+		t.Errorf("the image saved with fill has transparent pixel %v, want the filled draft's opaque cyan", got)
+	}
+}
+
+func TestPageShowsSelection(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	id := a.saved(t, halfTransparentPNG(t))
+	a.do(t, http.MethodPost, Path(a.projectID)+"/"+id+"/select", nil, "")
+
+	body := a.page(t)
+
+	if want := "Selected for the video"; !strings.Contains(body, want) {
+		t.Errorf("GET %s after selecting %s: body is missing %q", Path(a.projectID), id, want)
+	}
+}
+
+func TestSelectOtherProjectsImage(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	id := a.saved(t, halfTransparentPNG(t))
+	target := Path(a.otherProject(t)) + "/" + id + "/select"
+
+	body := a.do(t, http.MethodPost, target, nil, "").Body.String()
+
+	if want := "Could not change the images."; !strings.Contains(body, want) {
+		t.Errorf("POST %s with another project's image: body = %s, want %q", target, body, want)
+	}
+}
+
+func TestDraftOfOtherProject(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	shown := draftPath(t, a.preview(t, halfTransparentPNG(t)))
+	target := Path(a.otherProject(t)) + "/drafts/" + shown[strings.LastIndex(shown, "/")+1:]
+
+	rec := a.do(t, http.MethodGet, target, nil, "")
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET %s with another project's draft = %d, want 404", target, rec.Code)
+	}
+}
