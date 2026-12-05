@@ -42,6 +42,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 
 ## Testing
 - Follow *Unit Testing Principles, Practices, and Patterns* (Khorikov): test observable behavior through the public API, never private fields or unexported functions, so tests survive refactoring; private logic that needs its own tests is a missing abstraction to extract with a public API.
+- Exception: a step's store may be tested through its unexported methods in `store_test.go` (`project/illustration`), because the store is internal to its step and its schema rules (foreign keys, unique indexes, cascades) are easier to pin there than through the routes.
 - Write each test as Arrange, Act, Assert with one Act; split behaviors into separate tests or tables instead of branching on `if` inside a test.
 - Follow the Go wiki's Go Test Comments: use `t.Error` so a test reports every failure, and `t.Fatal` only when setup fails or later checks cannot run; write messages as `Func(input) = got, want want`, naming the request for a handler (`GET /path = 404, want 200`).
 - Fake only unmanaged out-of-process dependencies, which here means Runpod: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API. Use the real SQLite for the app's own data, opened with `dbtest.Open(t)`.
