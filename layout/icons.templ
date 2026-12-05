@@ -1,0 +1,42 @@
+package layout
+
+// Carbon icons from @carbon/icons, as inline 16 px SVG, named after the
+// icon. Carbon Web Components take icons as SVG in a slot, and Go templates
+// cannot import the package, so the paths are copied here, once each. attrs
+// adds the slot or class a component needs. The icons are decorative: the
+// control they sit in has its own label.
+
+// ArrowLeft16 is arrow--left (16), for a link back within the app.
+templ ArrowLeft16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+		<path d="M6.7 12.3 2.9 8.5 15 8.5 15 7.5 2.9 7.5 6.7 3.7 6 3 1 8 6 13z"></path>
+	</svg>
+}
+
+// ArrowRight16 is arrow--right (16), which Carbon puts after a link within
+// the app.
+templ ArrowRight16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+		<path d="M9.3 3.7 13.1 7.5 1 7.5 1 8.5 13.1 8.5 9.3 12.3 10 13 15 8 10 3z"></path>
+	</svg>
+}
+
+// OverflowMenuVertical16 is overflow-menu--vertical, drawn at 16 px, the
+// trigger of an overflow menu.
+templ OverflowMenuVertical16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
+		<circle cx="16" cy="8" r="2"></circle>
+		<circle cx="16" cy="16" r="2"></circle>
+		<circle cx="16" cy="24" r="2"></circle>
+	</svg>
+}
+
+// TrashCan16 is trash-can, drawn at 16 px, for a delete action.
+templ TrashCan16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
+		<path d="M12 12H14V24H12z"></path>
+		<path d="M18 12H20V24H18z"></path>
+		<path d="M4,6V8H6V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V8h2V6ZM8,28V8H24V28Z"></path>
+		<path d="M12 2H20V4H12z"></path>
+	</svg>
+}

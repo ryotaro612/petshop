@@ -60,11 +60,7 @@ templ projectTile(p Project) {
 			<p class="project-tile-updated cds--type-label-01">Updated { p.updated() }</p>
 		</a>
 		<cds-overflow-menu class="project-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
-			<svg slot="icon" class="cds--overflow-menu__icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
-				<circle cx="16" cy="8" r="2"></circle>
-				<circle cx="16" cy="16" r="2"></circle>
-				<circle cx="16" cy="24" r="2"></circle>
-			</svg>
+			@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
 			// Carbon's Menu, which the overflow menu composes from v12 on. Delete
 			// is a plain item: opening the menu focuses it, and the danger kind
 			// would turn it red at once; the danger modal marks the risk instead.
@@ -75,13 +71,7 @@ templ projectTile(p Project) {
 					data-name={ p.Name }
 					data-on:click="$deleteId = el.dataset.id; $deleteName = el.dataset.name; $deleteError = ''; $deleteOpen = true"
 				>
-					// Carbon's 16 px trash-can icon.
-					<svg slot="render-icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
-						<path d="M12 12H14V24H12z"></path>
-						<path d="M18 12H20V24H18z"></path>
-						<path d="M4,6V8H6V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V8h2V6ZM8,28V8H24V28Z"></path>
-						<path d="M12 2H20V4H12z"></path>
-					</svg>
+					@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 				</cds-menu-item>
 			</cds-menu>
 		</cds-overflow-menu>
