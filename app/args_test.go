@@ -64,6 +64,25 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
+func TestParseArgsFakeRunpod(t *testing.T) {
+	t.Parallel()
+	// The fake Runpod reads nothing from R2, so it needs neither the bucket
+	// nor the R2 secrets; the Runpod key is still read for the balance.
+	getenv := func(name string) string {
+		if name == "RUNPOD_API_KEY" {
+			return "test-key"
+		}
+		return ""
+	}
+	args := []string{"-fake-runpod", "tmp/fake-video.mp4"}
+
+	got, err := ParseArgs(args, getenv, io.Discard)
+
+	if err != nil || got.FakeRunpod != "tmp/fake-video.mp4" || got.RunpodAPIKey != "test-key" {
+		t.Errorf("ParseArgs(%q) = %+v, %v; want a fake Runpod with the Runpod key and no R2", args, got, err)
+	}
+}
+
 func TestParseArgsRejects(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

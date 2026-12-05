@@ -18,6 +18,7 @@ outputs/
 bin/
 .venv/
 app/static/
+tmp/
 web/node_modules/
 *_templ.go
 

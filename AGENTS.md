@@ -13,7 +13,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Serve the app from one binary; the only other programs it needs are rembg (background removal) and ffmpeg (frame extraction), run locally as external commands.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
 - Keep secrets in 1Password: `.env` holds only `op://` references and the app starts through `op run`. Never write a real key into `.env`.
-- Do not send generation requests without being asked, because Public Endpoints bill per request.
+- Do not send generation requests without being asked, because Public Endpoints bill per request. `make dev` runs the app with a fake Runpod (`-fake-runpod`), which returns a sample MP4 for every video; only `make run` sends paid requests.
 - Offer only video models whose safety checker can be turned off (`enable_safety_checker`) and that the user has tried with a real request; so far only WAN 2.5. A clip of 2 s or longer is fine, because clips are trimmed afterwards.
 
 ## Implementation

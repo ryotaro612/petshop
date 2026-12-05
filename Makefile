@@ -7,8 +7,10 @@ DATASTAR_VERSION ?= v1.0.5
 PYTHON ?= python3
 # rembg's ONNX runtime: cpu, or gpu for NVIDIA CUDA (Linux and Windows only; on macOS it installs no runtime).
 REMBG_DEVICE ?= cpu
-# The Cloudflare R2 bucket step 3 lends images to Runpod from, passed as -r2-bucket, e.g. make dev R2_BUCKET=petshop.
+# The Cloudflare R2 bucket step 3 lends images to Runpod from, passed as -r2-bucket, e.g. make run R2_BUCKET=petshop.
 R2_BUCKET ?=
+# The MP4 make dev's fake Runpod returns for every video: MDN's CC0 sample clip.
+FAKE_VIDEO_URL ?= https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
 # Flags for the app in make dev and make run, e.g. make dev ARGS="-port 9000".
 ARGS ?=
 
@@ -16,6 +18,8 @@ ARGS ?=
 venv := .venv
 # The rembg command the app runs (its -rembg flag defaults to this path).
 rembg := $(venv)/bin/rembg
+# Where make dev keeps the fake Runpod's MP4 (tmp/ and *.mp4 are not committed).
+fake_video := tmp/fake-video.mp4
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
 rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
 # Go code that templ generates next to each .templ file.
@@ -27,13 +31,13 @@ assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(pa
 
 ##@ Development
 
-dev: $(assets) $(rembg_model) ## run the app with live reload (port 8790 unless ARGS sets -port), with the secrets from .env (op run)
-	op run --env-file .env -- go tool air -- -r2-bucket "$(R2_BUCKET)" $(ARGS)
+dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod, so videos are samples and nothing is billed
+	op run --env-file .env -- go tool air -- -fake-runpod $(fake_video) $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
-run: build $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run)
+run: build $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run); video requests are billed
 	op run --env-file .env -- ./bin/petshop -r2-bucket "$(R2_BUCKET)" $(ARGS)
 
 test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
@@ -44,6 +48,10 @@ clean: ## remove everything the build generates or installs in the repository (k
 	rm -rf bin app/static $(templ_go) web/node_modules $(venv)
 
 .PHONY: dev build run test clean
+
+$(fake_video):
+	mkdir -p $(@D)
+	curl -fsSL -o $@ $(FAKE_VIDEO_URL)
 
 %_templ.go: %.templ
 	go tool templ generate -f $<
