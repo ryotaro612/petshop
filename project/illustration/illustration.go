@@ -5,10 +5,8 @@ package illustration
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
@@ -23,9 +21,9 @@ type Step struct {
 	previews previewer
 }
 
-// New returns step 2 on db, applying the edits with editor.
-func New(db *sqlx.DB, logger *slog.Logger, projects project.Store, editor retouch.Editor) Step {
-	images := NewStore(db, logger)
+// New returns step 2, keeping its images in images and applying the edits
+// with editor.
+func New(projects project.Store, images Store, editor retouch.Editor) Step {
 	return Step{projects: projects, images: images, previews: previewer{images: images, editor: editor}}
 }
 

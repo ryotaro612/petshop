@@ -7,18 +7,18 @@ import (
 	"github.com/ryotaro612/petshop/errorpage"
 )
 
-// NewDraftHandler serves the project's draft named by {draft}.
-func (s Step) NewDraftHandler() http.Handler {
+// NewDraftHandler serves the project's draft named by {draft} from images.
+func NewDraftHandler(images Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, err := s.images.draftData(r.Context(), r.PathValue("id"), r.PathValue("draft"))
+		data, err := images.draftData(r.Context(), r.PathValue("id"), r.PathValue("draft"))
 		serveBytes(w, r, data, err)
 	})
 }
 
-// NewImageHandler serves a stored image at /images/{image}.
-func (s Step) NewImageHandler() http.Handler {
+// NewImageHandler serves a stored image from images at /images/{image}.
+func NewImageHandler(images Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, err := s.images.data(r.Context(), r.PathValue("image"))
+		data, err := images.data(r.Context(), r.PathValue("image"))
 		serveBytes(w, r, data, err)
 	})
 }

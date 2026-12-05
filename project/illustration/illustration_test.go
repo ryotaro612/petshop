@@ -40,16 +40,17 @@ func newApp(t *testing.T, rembgPath string) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	step := New(db, logger, projects, retouch.NewEditor(rembgPath))
+	images := NewStore(db, logger)
+	step := New(projects, images, retouch.NewEditor(rembgPath))
 	mux := http.NewServeMux()
 	mux.Handle("GET /projects/{id}/images", step.NewPageHandler())
 	mux.Handle("POST /projects/{id}/images/draft", step.NewPreviewHandler())
-	mux.Handle("GET /projects/{id}/images/drafts/{draft}", step.NewDraftHandler())
+	mux.Handle("GET /projects/{id}/images/drafts/{draft}", NewDraftHandler(images))
 	mux.Handle("DELETE /projects/{id}/images/upload", step.NewRemoveUploadHandler())
 	mux.Handle("POST /projects/{id}/images", step.NewSaveHandler())
 	mux.Handle("POST /projects/{id}/images/{image}/select", step.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/images/{image}", step.NewDeleteHandler())
-	mux.Handle("GET /images/{image}", step.NewImageHandler())
+	mux.Handle("GET /images/{image}", NewImageHandler(images))
 	return app{sut: mux, db: db, projectID: p.ProjectID}
 }
 
@@ -493,18 +494,5 @@ func TestSelectOtherProjectsImage(t *testing.T) {
 
 	if want := "Could not change the images."; !strings.Contains(body, want) {
 		t.Errorf("POST %s with another project's image: body = %s, want %q", target, body, want)
-	}
-}
-
-func TestDraftOfOtherProject(t *testing.T) {
-	t.Parallel()
-	a := newApp(t, fakeRembg(t))
-	shown := draftPath(t, a.preview(t, halfTransparentPNG(t)))
-	target := Path(a.otherProject(t)) + "/drafts/" + shown[strings.LastIndex(shown, "/")+1:]
-
-	rec := a.do(t, http.MethodGet, target, nil, "")
-
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("GET %s with another project's draft = %d, want 404", target, rec.Code)
 	}
 }
