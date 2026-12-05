@@ -12,9 +12,8 @@ type step struct {
 }
 
 // steps are p's steps with current, counted from 1, as the current one.
-// Step 1 is complete once the project exists; step 2 is not marked complete
-// until step 3, which needs its selected image, exists. Steps 3 and 4 have no
-// page yet.
+// Step 1 is complete once the project exists, and step 2 once it has
+// selected an image, which opens step 3. Step 4 has no page yet.
 func steps(p Project, current int) []step {
 	exists := p.ProjectID != ""
 	s := []step{
@@ -27,6 +26,9 @@ func steps(p Project, current int) []step {
 		s[0].state, s[0].href = "complete", NamePath(p.ProjectID)
 		s[1].href = ImagePath(p.ProjectID)
 	}
+	if p.ImageSelected {
+		s[1].state, s[2].href = "complete", VideoPath(p.ProjectID)
+	}
 	s[current-1].state = "current"
 	return s
 }
@@ -38,6 +40,7 @@ func steps(p Project, current int) []step {
 // onChange property is a function, which data-init sets.
 templ StepIndicator(p Project, current int) {
 	<cds-progress-indicator
+		id="project-steps"
 		class="project-steps"
 		aria-label="Steps"
 		data-init="el.onChange = () => {}"
@@ -54,7 +57,7 @@ templ StepIndicator(p Project, current int) {
 // indicator keeps every step in reach while the page scrolls. They are links, not buttons, because they only open another
 // page; a step without a page yet shows as a disabled link.
 templ StepNav(p Project, current int) {
-	<nav class="project-step-nav" aria-label="Previous and next step">
+	<nav id="project-step-nav" class="project-step-nav" aria-label="Previous and next step">
 		if current > 1 {
 			@stepLink(steps(p, current)[current-2], "Back: ", true)
 		}
