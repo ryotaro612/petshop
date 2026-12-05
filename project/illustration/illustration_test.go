@@ -19,6 +19,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/db/dbtest"
 	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/illustration/gallery"
 	"github.com/ryotaro612/petshop/project/illustration/retouch"
 )
 
@@ -40,7 +41,7 @@ func newApp(t *testing.T, rembgPath string) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	images := NewStore(db, logger)
+	images := gallery.NewStore(db, logger)
 	step := New(projects, images, retouch.NewEditor(rembgPath))
 	mux := http.NewServeMux()
 	mux.Handle("GET /projects/{id}/images", step.NewPageHandler())

@@ -10,6 +10,7 @@ import (
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/illustration/gallery"
 	"github.com/ryotaro612/petshop/project/illustration/retouch"
 	"github.com/starfederation/datastar-go/datastar"
 )
@@ -17,14 +18,14 @@ import (
 // Step serves step 2's page and requests.
 type Step struct {
 	projects project.Store
-	images   Store
-	previews previewer
+	images   gallery.Store
+	previews gallery.Previewer
 }
 
 // New returns step 2, keeping its images in images and applying the edits
 // with editor.
-func New(projects project.Store, images Store, editor retouch.Editor) Step {
-	return Step{projects: projects, images: images, previews: previewer{images: images, editor: editor}}
+func New(projects project.Store, images gallery.Store, editor retouch.Editor) Step {
+	return Step{projects: projects, images: images, previews: gallery.NewPreviewer(images, editor)}
 }
 
 // Path is step 2's page for the project with id.
@@ -39,18 +40,18 @@ func (s Step) NewPageHandler() http.Handler {
 		if !ok {
 			return
 		}
-		g, err := s.images.list(r.Context(), p.ProjectID)
+		g, err := s.images.Saved(r.Context(), p.ProjectID)
 		if err != nil {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
-		u, err := s.images.currentUpload(r.Context(), p.ProjectID)
-		if err != nil && !errors.Is(err, errNotFound) {
+		u, err := s.images.CurrentUpload(r.Context(), p.ProjectID)
+		if err != nil && !errors.Is(err, gallery.ErrNotFound) {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
-		dr, err := s.images.latestDraft(r.Context(), p.ProjectID)
-		if err != nil && !errors.Is(err, errNotFound) {
+		dr, err := s.images.LatestDraft(r.Context(), p.ProjectID)
+		if err != nil && !errors.Is(err, gallery.ErrNotFound) {
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 			return
 		}
@@ -83,11 +84,11 @@ func (s Step) NewRemoveUploadHandler() http.Handler {
 			return
 		}
 		sse := datastar.NewSSE(w, r)
-		if err := s.images.removeUpload(r.Context(), p.ProjectID); err != nil {
-			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{"Could not discard the image", tryAgain}))
+		if err := s.images.RemoveUpload(r.Context(), p.ProjectID); err != nil {
+			sse.PatchElementTempl(draftSection(p, gallery.Draft{}, false, notice{"Could not discard the image", tryAgain}))
 			return
 		}
-		sse.PatchElementTempl(draftSection(p, draft{}, false, notice{}))
+		sse.PatchElementTempl(draftSection(p, gallery.Draft{}, false, notice{}))
 		sse.MarshalAndPatchSignals(clearedUpload)
 		sse.ExecuteScript(clearFileInput)
 	})
@@ -104,16 +105,16 @@ func (s Step) NewSaveHandler() http.Handler {
 			return
 		}
 		sse := datastar.NewSSE(w, r)
-		saved, err := s.images.save(r.Context(), p.ProjectID, e)
+		saved, err := s.images.Save(r.Context(), p.ProjectID, e)
 		switch {
 		case err != nil:
-			dr, err := s.images.draftFor(r.Context(), p.ProjectID, e)
+			dr, err := s.images.DraftFor(r.Context(), p.ProjectID, e)
 			sse.PatchElementTempl(draftSection(p, dr, err == nil, notice{"Could not save the image", tryAgain}))
 			return
 		case !saved:
-			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{"Could not save the image", "The preview is no longer available. Add the image again."}))
+			sse.PatchElementTempl(draftSection(p, gallery.Draft{}, false, notice{"Could not save the image", "The preview is no longer available. Add the image again."}))
 		default:
-			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{}))
+			sse.PatchElementTempl(draftSection(p, gallery.Draft{}, false, notice{}))
 			s.patchList(sse, r, p, "")
 		}
 		sse.MarshalAndPatchSignals(clearedUpload)
@@ -124,7 +125,7 @@ func (s Step) NewSaveHandler() http.Handler {
 // NewSelectHandler selects the image named by {image} as step 3's input.
 func (s Step) NewSelectHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
-		return s.images.choose(r.Context(), p.ProjectID, r.PathValue("image"))
+		return s.images.Choose(r.Context(), p.ProjectID, r.PathValue("image"))
 	})
 }
 
@@ -132,7 +133,7 @@ func (s Step) NewSelectHandler() http.Handler {
 // upload again, so Carbon's low-impact delete needs no confirmation.
 func (s Step) NewDeleteHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
-		return s.images.delete(r.Context(), p.ProjectID, r.PathValue("image"))
+		return s.images.Delete(r.Context(), p.ProjectID, r.PathValue("image"))
 	})
 }
 
@@ -147,7 +148,7 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 		sse := datastar.NewSSE(w, r)
 		err := change(r, p)
 		switch {
-		case errors.Is(err, errImageInUse):
+		case errors.Is(err, gallery.ErrImageInUse):
 			s.patchList(sse, r, p, "Step 3 generated videos from this image. Delete those videos first, then delete the image.")
 		case err != nil:
 			sse.PatchElementTempl(listMessage("Could not change the images. Reload the page, then try again."))
@@ -173,7 +174,7 @@ func (s Step) patchSteps(sse *datastar.ServerSentEventGenerator, r *http.Request
 // patchList shows the project's stored images, with problem above them when
 // it is not empty.
 func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project, problem string) {
-	g, err := s.images.list(r.Context(), p.ProjectID)
+	g, err := s.images.Saved(r.Context(), p.ProjectID)
 	if err != nil {
 		sse.PatchElementTempl(listMessage("Could not load the images. Reload the page."))
 		return

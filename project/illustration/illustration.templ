@@ -3,11 +3,12 @@ package illustration
 import (
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/illustration/gallery"
 )
 
 // body is step 2: the upload form with its optional edits, the draft to
 // check before saving, and the project's stored images.
-templ body(p project.Project, images []storedImage, selected, uploadName string, dr draft, hasDraft bool) {
+templ body(p project.Project, images []gallery.Image, selected, uploadName string, dr gallery.Draft, hasDraft bool) {
 	@layout.Stylesheet("project.css")
 	@layout.Stylesheet("illustration.css")
 	<h1 class="cds--type-heading-04">{ p.Name }</h1>
@@ -19,7 +20,7 @@ templ body(p project.Project, images []storedImage, selected, uploadName string,
 
 // imageList is the project's saved images, newest first; the selected one
 // is step 3's input. problem, when not empty, says why a change was refused.
-templ imageList(p project.Project, images []storedImage, selected, problem string) {
+templ imageList(p project.Project, images []gallery.Image, selected, problem string) {
 	<section id="project-images" class="project-images">
 		<h2 class="cds--type-heading-03">Saved images</h2>
 		if problem != "" {
