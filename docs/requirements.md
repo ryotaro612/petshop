@@ -33,15 +33,15 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 - **S2.4** The user sees the result of the chosen edits before saving, because a flaw here is repeated in every paid video.
 - **S2.5** The image keeps its original framing (no cropping to the character).
 - **S2.6** Saving stores only the result of the chosen edits, not the original upload. Until then the app keeps the upload and the result of each combination of edits tried (at most four), so switching back is instant and a restart loses nothing; choosing another file, removing it, or saving deletes them, so the same result is not saved twice.
-- **S2.7** The page lists the project's stored images with previews; the user can delete any of them, and selects one as the input for step 3. Images belong to one project and are deleted with it.
+- **S2.7** The page lists the project's stored images with previews; the user can delete any of them except one that step 3 generated videos from (S3.4), and selects one as the input for step 3. Images belong to one project and are deleted with it.
 
 ### Step 3: Video
 
-- **S3.1** The user writes a prompt and a negative prompt, chooses the resolution (480p, 720p or 1080p; 720p by default), and generates a video from the image selected in step 2 with WAN 2.5, with the safety checker off and the estimated cost for that resolution shown before sending.
+- **S3.1** The user writes a prompt and a negative prompt, chooses the resolution (480p, 720p or 1080p; 720p by default), and generates a 3-second video from the image selected in step 2 with WAN 2.5, with the safety checker off and the estimated cost for that resolution shown before sending.
 - **S3.2** A request is sent only when the user presses Generate, because each request is billed.
 - **S3.3** Expect about ten videos per project before one is good. The page lists the project's videos with their prompts so the user can play and compare them, and reuse an earlier prompt, while writing the next one; the user can delete videos and select one for step 4.
-- **S3.4** Every video records the image it was generated from (in the database; the page does not show it). Videos made from an earlier image stay listed after the image changes.
-- **S3.5** The image reaches Runpod as a time-limited presigned R2 URL, made by the app.
+- **S3.4** Every video records the image it was generated from and shows it as a thumbnail on its tile, so the user can tell which image a prompt was tried on. Videos made from an earlier image stay listed after the selection changes; step 2 refuses to delete an image that videos were generated from, since they cost money to make again.
+- **S3.5** The image reaches Runpod as a time-limited presigned R2 URL, made by the app. The app records each file it puts in R2 and removes it once its job has left the queue, since Runpod has downloaded it by then.
 - **S3.6** The app picks a random seed for each request and records it; the user can generate again with an earlier video's seed, to vary the prompt while keeping a similar motion. Runpod's response does not report the seed, so the app must send it.
 - **S3.7** Generation runs in the background with visible progress; the user can keep working or leave the page, and the app collects the result after a restart.
 - **S3.8** No per-project cost total for now.
