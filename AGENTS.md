@@ -36,7 +36,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Answer 404 only when a store reports that the thing does not exist (`project.ErrNotFound`, or `errNotFound` in a step's store) and 500 for any other store error, as `project.Load` does, because a 404 page tells the user the thing was deleted.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
-- Open: how Runpod reads uploaded images. Most image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide. A presigned Cloudflare R2 URL worked with WAN 2.5; uploads stay in SQLite until this is built into the app.
+- Lend images to Runpod through presigned Cloudflare R2 URLs (`r2.Bucket.Lend`), because image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide; the app's own copies stay in SQLite.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
 
