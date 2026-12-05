@@ -7,6 +7,8 @@ DATASTAR_VERSION ?= v1.0.5
 PYTHON ?= python3
 # rembg's ONNX runtime: cpu, or gpu for NVIDIA CUDA (Linux and Windows only; on macOS it installs no runtime).
 REMBG_DEVICE ?= cpu
+# The Cloudflare R2 bucket step 3 lends images to Runpod from, passed as -r2-bucket, e.g. make dev R2_BUCKET=petshop.
+R2_BUCKET ?=
 # Flags for the app in make dev and make run, e.g. make dev ARGS="-port 9000".
 ARGS ?=
 
@@ -17,7 +19,7 @@ rembg := $(venv)/bin/rembg
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
 rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
 # Go code that templ generates next to each .templ file.
-templ_go := $(patsubst %.templ,%_templ.go,$(wildcard */*.templ))
+templ_go := $(patsubst %.templ,%_templ.go,$(wildcard */*.templ */*/*.templ))
 # Files the app package embeds and serves under /static/.
 # Page stylesheets: every web/*.css, copied to app/static/.
 page_css := $(patsubst web/%.css,app/static/%.css,$(wildcard web/*.css))
@@ -26,13 +28,13 @@ assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(pa
 ##@ Development
 
 dev: $(assets) $(rembg_model) ## run the app with live reload (port 8790 unless ARGS sets -port), with the secrets from .env (op run)
-	op run --env-file .env -- go tool air -- $(ARGS)
+	op run --env-file .env -- go tool air -- -r2-bucket "$(R2_BUCKET)" $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
 run: build $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run)
-	op run --env-file .env -- ./bin/petshop $(ARGS)
+	op run --env-file .env -- ./bin/petshop -r2-bucket "$(R2_BUCKET)" $(ARGS)
 
 test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
 	go tool playwright install chromium
