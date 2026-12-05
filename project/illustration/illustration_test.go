@@ -367,3 +367,64 @@ func TestSelectOtherProjectsImage(t *testing.T) {
 		t.Errorf("POST %s with another project's image: body = %s, want %q", target, body, want)
 	}
 }
+
+func TestDeleteImageWithVideos(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	id := a.saved(t, halfTransparentPNG(t))
+	// Step 3 sent a video request from the image.
+	if _, err := a.db.Exec(`INSERT INTO video_jobs (video_job_id, project_id, image_id, model)
+		VALUES ('0193a7c0-0000-7000-8000-0000000000b1', ?, ?, 'wan-2-5')`, a.projectID, id); err != nil {
+		t.Fatal(err)
+	}
+	target := Path(a.projectID) + "/" + id
+
+	body := a.do(t, http.MethodDelete, target, nil, "").Body.String()
+
+	if want := "Delete those videos first"; !strings.Contains(body, want) || !strings.Contains(body, "/images/"+id) {
+		t.Errorf("DELETE %s with videos: body = %s, want %q above the list that still shows the image", target, body, want)
+	}
+	if rec := a.do(t, http.MethodGet, "/images/"+id, nil, ""); rec.Code != http.StatusOK {
+		t.Errorf("GET /images/%s after a refused delete = %d, want 200", id, rec.Code)
+	}
+}
+
+func TestPageClosesVideoStepWithoutSelection(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	a.saved(t, halfTransparentPNG(t))
+
+	body := a.page(t)
+
+	// Step 3 needs a selected image, so neither the indicator nor Next opens it.
+	if strings.Contains(body, project.VideoPath(a.projectID)) {
+		t.Errorf("GET %s with no selected image links to step 3:\n%s", Path(a.projectID), body)
+	}
+}
+
+func TestSelectOpensVideoStep(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	id := a.saved(t, halfTransparentPNG(t))
+
+	body := a.do(t, http.MethodPost, Path(a.projectID)+"/"+id+"/select", nil, "").Body.String()
+
+	for _, want := range []string{`id="project-steps"`, `id="project-step-nav"`, `href="` + project.VideoPath(a.projectID) + `"`, `label="Image" state="current"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("POST %s/%s/select: body is missing %q", Path(a.projectID), id, want)
+		}
+	}
+}
+
+func TestDeleteSelectedImageClosesVideoStep(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, fakeRembg(t))
+	id := a.saved(t, halfTransparentPNG(t))
+	a.do(t, http.MethodPost, Path(a.projectID)+"/"+id+"/select", nil, "")
+
+	body := a.do(t, http.MethodDelete, Path(a.projectID)+"/"+id, nil, "").Body.String()
+
+	if !strings.Contains(body, `id="project-step-nav"`) || strings.Contains(body, project.VideoPath(a.projectID)) {
+		t.Errorf("DELETE %s/%s of the selected image should show the steps without a link to step 3:\n%s", Path(a.projectID), id, body)
+	}
+}

@@ -13,15 +13,18 @@ templ body(p project.Project, images []storedImage, selected, uploadName string,
 	<h1 class="cds--type-heading-04">{ p.Name }</h1>
 	@project.StepIndicator(p, 2)
 	@uploadForm(p, uploadName, dr, hasDraft)
-	@imageList(p, images, selected)
+	@imageList(p, images, selected, "")
 	@project.StepNav(p, 2)
 }
 
 // imageList is the project's saved images, newest first; the selected one
-// is step 3's input.
-templ imageList(p project.Project, images []storedImage, selected string) {
+// is step 3's input. problem, when not empty, says why a change was refused.
+templ imageList(p project.Project, images []storedImage, selected, problem string) {
 	<section id="project-images" class="project-images">
 		<h2 class="cds--type-heading-03">Saved images</h2>
+		if problem != "" {
+			<cds-inline-notification kind="error" hide-close-button title="Could not delete the image" subtitle={ problem }></cds-inline-notification>
+		}
 		if len(images) == 0 {
 			<p>No images yet. Add an image, then save it.</p>
 		}

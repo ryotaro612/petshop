@@ -114,7 +114,7 @@ func (s Step) NewSaveHandler() http.Handler {
 			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{"Could not save the image", "The preview is no longer available. Add the image again."}))
 		default:
 			sse.PatchElementTempl(draftSection(p, draft{}, false, notice{}))
-			s.patchList(sse, r, p)
+			s.patchList(sse, r, p, "")
 		}
 		sse.MarshalAndPatchSignals(clearedUpload)
 		sse.ExecuteScript(clearFileInput)
@@ -145,20 +145,38 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 			return
 		}
 		sse := datastar.NewSSE(w, r)
-		if err := change(r, p); err != nil {
+		err := change(r, p)
+		switch {
+		case errors.Is(err, errImageInUse):
+			s.patchList(sse, r, p, "Step 3 generated videos from this image. Delete those videos first, then delete the image.")
+		case err != nil:
 			sse.PatchElementTempl(listMessage("Could not change the images. Reload the page, then try again."))
-			return
+		default:
+			s.patchList(sse, r, p, "")
+			s.patchSteps(sse, r, p)
 		}
-		s.patchList(sse, r, p)
 	})
 }
 
-// patchList shows the project's stored images.
-func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
+// patchSteps shows the step indicator and the Back and Next links again,
+// since selecting an image, or deleting the selected one, opens or closes
+// step 3. When the project cannot be read again, they stay as they were.
+func (s Step) patchSteps(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
+	p, err := s.projects.Get(r.Context(), p.ProjectID)
+	if err != nil {
+		return
+	}
+	sse.PatchElementTempl(project.StepIndicator(p, 2))
+	sse.PatchElementTempl(project.StepNav(p, 2))
+}
+
+// patchList shows the project's stored images, with problem above them when
+// it is not empty.
+func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project, problem string) {
 	g, err := s.images.list(r.Context(), p.ProjectID)
 	if err != nil {
 		sse.PatchElementTempl(listMessage("Could not load the images. Reload the page."))
 		return
 	}
-	sse.PatchElementTempl(imageList(p, g.Images, g.Selected))
+	sse.PatchElementTempl(imageList(p, g.Images, g.Selected, problem))
 }
