@@ -1,48 +1,53 @@
 /* Project page styles (/projects/new and /projects/{id}): the steps and step 1's form. make copies this file to app/static/project.css, which the binary
    embeds and the layout links. */
 
-/* Project: the steps as a row of labels, the current one underlined. */
-.steps {
+/* Carbon's progress indicator, with room before the step's content. */
+/* Sticky under the 3rem header, so its clickable steps stay in reach on a long page; the content area's
+   Gray 10 behind it hides what scrolls underneath. */
+.project-steps {
+  position: sticky;
+  top: 3rem;
+  z-index: 1;
+  display: block;
+  padding-block: 1rem;
+  margin-bottom: 1rem;
+  background: var(--cds-layer-01);
+}
+
+/* Back on the left and Next on the right, at the end of the page and as wide as the form panel. */
+.project-step-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  margin: 0 0 1.5rem;
-  padding: 0;
-  list-style: none;
+  max-width: 32rem;
+  min-block-size: 1.5rem;
+  margin-top: 2rem;
 }
 
-.step {
-  padding-bottom: 0.25rem;
-  border-bottom: 2px solid var(--cds-border-subtle);
-  color: var(--cds-text-secondary);
+.project-next {
+  margin-inline-start: auto;
 }
 
-.step-current {
-  border-bottom-color: var(--cds-border-interactive);
-  color: var(--cds-text-primary);
+/* Back's arrow sits before the text, with the gap and alignment Carbon's link gives its own icon after the text (.cds--link__icon). */
+.project-back-icon {
+  vertical-align: text-bottom;
+  margin-inline-end: 0.5rem;
+}
+
+/* Forms sit on a white panel, one layer up from the Gray 10 content area
+   (Carbon's layering alternates Gray 10 and White). cds-tile draws its
+   background from --cds-layer, which is Gray 10 here, so set it directly;
+   what sits inside takes the next layer's tokens ($layer-03, $field-03). */
+.input-panel {
+  max-width: 32rem;
+  margin-bottom: 2rem;
+  background-color: var(--cds-layer-02);
+  --cds-layer: var(--cds-layer-03);
+  --cds-field: var(--cds-field-03);
 }
 
 .project-name-form {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-width: 24rem;
-  margin-bottom: 1.5rem;
-}
-
-.project-name-form input {
-  box-sizing: border-box;
-  padding: 0.6875rem 1rem;
-  font: inherit;
-  border: none;
-  border-bottom: 1px solid var(--cds-border-strong);
-  /* Fields on the Gray 10 content area use $field-02 (White). */
-  background: var(--cds-field-02);
-}
-
-.form-problem {
-  margin: 0;
-  color: var(--cds-text-error);
 }
 
 /* The button and the inline loading share one slot as tall as the button

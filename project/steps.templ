@@ -1,0 +1,84 @@
+package project
+
+import "github.com/ryotaro612/petshop/layout"
+
+// step is one entry of the progress indicator.
+type step struct {
+	label string
+	// state is Carbon's complete, current or incomplete.
+	state string
+	// href is the step's page, empty when the step cannot be opened yet.
+	href string
+}
+
+// steps are p's steps with current, counted from 1, as the current one. A
+// step is complete once its result exists: the project for step 1, a
+// selected image for step 2. Steps 3 and 4 have no page yet.
+func steps(p Project, current int) []step {
+	exists := p.ProjectID != ""
+	s := []step{
+		{label: "Name", state: "incomplete"},
+		{label: "Image", state: "incomplete"},
+		{label: "Video", state: "incomplete"},
+		{label: "Sprite sheet", state: "incomplete"},
+	}
+	if exists {
+		s[0].state, s[0].href = "complete", NamePath(p.ProjectID)
+		s[1].href = ImagePath(p.ProjectID)
+		if p.SelectedImageID != nil {
+			s[1].state = "complete"
+		}
+	}
+	s[current-1].state = "current"
+	return s
+}
+
+// StepIndicator is Carbon's interactive progress indicator for p's steps,
+// sticky under the header so its steps stay in reach on a long page,
+// with current, counted from 1, as the current one. Clicking a step that has
+// a page opens it; the indicator makes its steps clickable only once its
+// onChange property is a function, which data-init sets.
+templ StepIndicator(p Project, current int) {
+	<cds-progress-indicator
+		class="project-steps"
+		aria-label="Steps"
+		data-init="el.onChange = () => {}"
+		data-on:change="$path = el.querySelectorAll('cds-progress-step')[evt.detail.index].dataset.href; history.pushState(null, '', $path); @get($path)"
+	>
+		for _, s := range steps(p, current) {
+			<cds-progress-step label={ s.label } state={ s.state } data-href={ s.href } disabled?={ s.href == "" }></cds-progress-step>
+		}
+	</cds-progress-indicator>
+}
+
+// StepNav links to the steps before and after current, counted from 1, at
+// the end of the page, where a step is finished; the sticky progress
+// indicator keeps every step in reach while the page scrolls. They are links, not buttons, because they only open another
+// page; a step without a page yet shows as a disabled link.
+templ StepNav(p Project, current int) {
+	<nav class="project-step-nav" aria-label="Previous and next step">
+		if current > 1 {
+			@stepLink(steps(p, current)[current-2], "Back: ", true)
+		}
+		if current < len(steps(p, current)) {
+			@stepLink(steps(p, current)[current], "Next: ", false)
+		}
+	</nav>
+}
+
+// stepLink is a link to s, with an arrow pointing back before the text or
+// forward after it. Carbon's link puts its icon after the text, so the back
+// arrow goes in the link's content.
+templ stepLink(s step, prefix string, back bool) {
+	if back {
+		<cds-link class="project-back" href={ templ.URL(s.href) } disabled?={ s.href == "" } data-on:click__prevent={ layout.Navigate(s.href) }>
+			@layout.ArrowLeft16(templ.Attributes{"class": "project-back-icon"})
+			{ prefix + s.label }
+		</cds-link>
+	} else {
+		<cds-link class="project-next" href={ templ.URL(s.href) } disabled?={ s.href == "" } data-on:click__prevent={ layout.Navigate(s.href) }>
+			{ prefix + s.label }
+			@layout.ArrowRight16(templ.Attributes{"slot": "icon"})
+		</cds-link>
+	}
+}
