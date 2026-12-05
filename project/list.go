@@ -10,10 +10,6 @@ import (
 	"github.com/ryotaro612/petshop/layout"
 )
 
-// NewPath is the page where step 1 starts a project: the projects page's
-// New project button opens it, and package naming serves it.
-const NewPath = "/projects/new"
-
 // updated is the last update in local time, for the tile.
 func (p Project) updated() string {
 	t, err := time.ParseInLocation(time.DateTime, p.UpdatedAt, time.UTC)

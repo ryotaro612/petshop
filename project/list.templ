@@ -52,14 +52,14 @@ templ projectTile(p Project) {
 	<article id={ projectTileID(p.ProjectID) } class="project-tile">
 		<a
 			class="project-tile-open"
-			href={ templ.URL("/projects/" + p.ProjectID) }
-			data-on:click__prevent={ layout.Navigate("/projects/" + p.ProjectID) }
+			href={ templ.URL(NamePath(p.ProjectID)) }
+			data-on:click__prevent={ layout.Navigate(NamePath(p.ProjectID)) }
 		>
 			<div class="project-tile-preview">No image yet</div>
 			<h2 class="project-tile-name cds--type-heading-compact-01">{ p.Name }</h2>
 			<p class="project-tile-updated cds--type-label-01">Updated { p.updated() }</p>
 		</a>
-		<cds-overflow-menu class="project-tile-menu" size="sm" enable-v12-overflowmenu label={ "Options for " + p.Name } menu-alignment="bottom-end">
+		<cds-overflow-menu class="project-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
 			<svg slot="icon" class="cds--overflow-menu__icon" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16" fill="currentColor">
 				<circle cx="16" cy="8" r="2"></circle>
 				<circle cx="16" cy="16" r="2"></circle>

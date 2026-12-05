@@ -38,7 +38,7 @@ func NewCreateHandler(store project.Store) http.Handler {
 			showSaveProblem(sse, createPath, name, "Could not create the project")
 			return
 		}
-		path := "/projects/" + p.ProjectID
+		path := project.NamePath(p.ProjectID)
 		sse.PatchElementTempl(layout.Content(p.Name, body(p)))
 		sse.MarshalAndPatchSignals(map[string]string{"path": path, "nameStatus": ""})
 		sse.ExecuteScript("history.pushState(null, '', '" + path + "')")
@@ -87,7 +87,7 @@ func NewRenameHandler(store project.Store) http.Handler {
 func servePage(w http.ResponseWriter, r *http.Request, p project.Project) {
 	path, title := project.NewPath, "New project"
 	if p.ProjectID != "" {
-		path, title = "/projects/"+p.ProjectID, p.Name
+		path, title = project.NamePath(p.ProjectID), p.Name
 	}
 	layout.Serve(w, r, path, title, body(p))
 }
@@ -119,5 +119,5 @@ func show(sse *datastar.ServerSentEventGenerator, form templ.Component) {
 
 // renamePath is where step 1's form posts a new name for p.
 func renamePath(p project.Project) string {
-	return "/projects/" + p.ProjectID + "/name"
+	return project.NamePath(p.ProjectID) + "/name"
 }
