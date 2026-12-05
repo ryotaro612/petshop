@@ -11,14 +11,16 @@ import (
 	"github.com/ryotaro612/petshop/billing"
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/illustration"
 	"github.com/ryotaro612/petshop/project/naming"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
 // NewMux returns a handler that routes every request of the app to its
 // handler. client calls Runpod's API (tests point it at a fake server), db
-// stores the projects and uploaded images, and logger records their failures.
-func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger) http.Handler {
+// stores the projects and their images, logger records their failures, and
+// rembgPath is the rembg command that makes images transparent.
+func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger, rembgPath string) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -31,11 +33,18 @@ func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger) http.Handler
 	mux.Handle("GET /projects/{id}", naming.NewPageHandler(projects))
 	mux.Handle("POST /projects/{id}/name", naming.NewRenameHandler(projects))
 	mux.Handle("DELETE /projects/{id}", project.NewDeleteHandler(projects))
+	images := illustration.New(db, logger, projects, rembgPath)
+	mux.Handle("GET /projects/{id}/image", images.NewPageHandler())
+	mux.Handle("POST /projects/{id}/image/draft", images.NewPreviewHandler())
+	mux.Handle("GET /projects/{id}/image/draft", images.NewDraftHandler())
+	mux.Handle("DELETE /projects/{id}/image/draft", images.NewDiscardHandler())
+	mux.Handle("POST /projects/{id}/images", images.NewSaveHandler())
+	mux.Handle("POST /projects/{id}/images/{image}/select", images.NewSelectHandler())
+	mux.Handle("DELETE /projects/{id}/images/{image}", images.NewDeleteHandler())
+	mux.Handle("GET /images/{image}", images.NewImageHandler())
 	mux.Handle("GET /balance", NewBalancePageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
-	mux.Handle("POST /generate/image", NewImageUploadHandler(db))
 	mux.Handle("GET /generate/estimate", NewEstimateHandler())
-	mux.Handle("GET /images/{id}", NewImageHandler(db))
 	mux.Handle("GET /balance/amount", billing.NewBalanceHandler(client))
 	return errorpage.Handler(mux)
 }

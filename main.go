@@ -45,7 +45,7 @@ func main() {
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
 	// One HTTP client for every outgoing call, so they share a connection pool.
 	httpClient := &http.Client{Timeout: 15 * time.Second}
-	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db, logger)}
+	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db, logger, c.RembgPath)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)
