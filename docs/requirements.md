@@ -30,7 +30,7 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 - **S2.1** The user uploads a PNG, JPEG or WebP image (up to 20 MB) and saves it to the project.
 - **S2.2** Before saving, the user can make the image transparent: the app removes the background with rembg (locally). Optional.
 - **S2.3** Before saving, the user can fill the transparent area with a solid chroma-key color, because the video model needs an opaque image and a known flat color can be removed exactly from the frames later. Optional, and independent of S2.2, so an upload that is already transparent can be filled directly. The app chooses the key color automatically, as a color far from every color in the character, and shows it.
-- **S2.4** The user sees the result of the chosen edits before saving. A cut-out can be checked over white, black and checkerboard backgrounds, because a flaw here is repeated in every paid video.
+- **S2.4** The user sees the result of the chosen edits before saving, because a flaw here is repeated in every paid video.
 - **S2.5** The image keeps its original framing (no cropping to the character).
 - **S2.6** Saving stores only the result of the chosen edits, not the original upload; to try other edits, the user uploads the original again.
 - **S2.7** The page lists the project's stored images with previews; the user can delete any of them, and selects one as the input for step 3. Images belong to one project and are deleted with it.
