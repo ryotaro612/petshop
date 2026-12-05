@@ -76,14 +76,6 @@ const tryAgain = "Try again; if it keeps failing, check the app's log."
 // discarded or saved; the next file chosen replaces the hidden input's file.
 var clearedUpload = map[string]string{"imageFile": ""}
 
-// NewDraftHandler serves the project's draft named by {draft}.
-func (s Step) NewDraftHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, err := s.images.draftData(r.Context(), r.PathValue("id"), r.PathValue("draft"))
-		serveBytes(w, r, data, err)
-	})
-}
-
 // NewRemoveUploadHandler deletes the project's upload and its drafts, for
 // the uploader's remove icon and Discard.
 func (s Step) NewRemoveUploadHandler() http.Handler {
@@ -171,25 +163,4 @@ func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request,
 		return
 	}
 	sse.PatchElementTempl(imageList(p, g.Images, g.Selected))
-}
-
-// NewImageHandler serves a stored image at /images/{image}.
-func (s Step) NewImageHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, err := s.images.data(r.Context(), r.PathValue("image"))
-		serveBytes(w, r, data, err)
-	})
-}
-
-// serveBytes answers with image bytes, or the 404 or 500 page.
-func serveBytes(w http.ResponseWriter, r *http.Request, data []byte, err error) {
-	switch {
-	case errors.Is(err, errNotFound):
-		errorpage.Serve(w, r, http.StatusNotFound)
-	case err != nil:
-		errorpage.Serve(w, r, http.StatusInternalServerError)
-	default:
-		w.Header().Set("Content-Type", http.DetectContentType(data))
-		w.Write(data)
-	}
 }
