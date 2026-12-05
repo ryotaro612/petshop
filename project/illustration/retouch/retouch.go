@@ -32,15 +32,23 @@ var keyCandidates = []color.NRGBA{
 	{0, 255, 255, 255}, {255, 255, 0, 255}, {255, 0, 0, 255},
 }
 
-// Editor applies Edits, removing backgrounds with its Rembg.
+// BackgroundRemover makes an image's background transparent. Rembg is the
+// app's; tests pass a fake, so they run without the rembg command.
+type BackgroundRemover interface {
+	// RemoveBackground returns data as a PNG with the background transparent.
+	RemoveBackground(ctx context.Context, data []byte) ([]byte, error)
+}
+
+// Editor applies Edits.
 type Editor struct {
-	rembg Rembg
+	// Remover removes the background for Edits.Transparent.
+	Remover BackgroundRemover
 }
 
 // NewEditor returns an Editor that removes backgrounds with the rembg
 // command at rembgPath.
 func NewEditor(rembgPath string) Editor {
-	return Editor{rembg: NewRembg(rembgPath)}
+	return Editor{Remover: NewRembg(rembgPath)}
 }
 
 // Result is an image after Apply.
@@ -55,7 +63,7 @@ type Result struct {
 // unchanged, in its own format.
 func (ed Editor) Apply(ctx context.Context, data []byte, e Edits) (Result, error) {
 	if e.Transparent {
-		out, err := ed.rembg.RemoveBackground(ctx, data)
+		out, err := ed.Remover.RemoveBackground(ctx, data)
 		if err != nil {
 			return Result{}, err
 		}
