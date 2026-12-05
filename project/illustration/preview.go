@@ -2,6 +2,7 @@ package illustration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image/color"
@@ -148,4 +149,26 @@ func readUpload(w http.ResponseWriter, r *http.Request) (upload, error) {
 		return upload{}, errBadUpload
 	}
 	return upload{Name: header.Filename, Data: data}, nil
+}
+
+// draftBusy is the Datastar expression that disables the draft's buttons:
+// always without a draft, and while the form's edits run.
+func draftBusy(hasDraft bool) string {
+	if !hasDraft {
+		return "true"
+	}
+	return "$imageStatus == 'active'"
+}
+
+// draftURL is the draft's image; each draft has its own id, so the browser
+// loads a new image for each preview.
+func draftURL(p project.Project, dr draft) string {
+	return Path(p.ProjectID) + "/drafts/" + dr.ID
+}
+
+// uploadSignals are the form's initial signals, with the kept upload's file
+// name for the uploader's file item, empty when there is none.
+func uploadSignals(name string) string {
+	b, _ := json.Marshal(map[string]string{"imageStatus": "", "imageFile": name})
+	return string(b)
 }
