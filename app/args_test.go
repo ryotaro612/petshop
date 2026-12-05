@@ -6,19 +6,34 @@ import (
 	"testing"
 )
 
-// withKey stands in for os.Getenv with the Runpod API key set.
-func withKey(name string) string {
-	if name == "RUNPOD_API_KEY" {
-		return "test-key"
-	}
-	return ""
+// secrets are the environment variables op run sets from .env.
+var secrets = map[string]string{
+	"RUNPOD_API_KEY":       "test-key",
+	"R2_ACCOUNT_ID":        "test-account",
+	"R2_ACCESS_KEY_ID":     "test-key-id",
+	"R2_SECRET_ACCESS_KEY": "test-secret",
 }
 
-func withoutKey(string) string { return "" }
+// withKey stands in for os.Getenv with every secret set.
+func withKey(name string) string { return secrets[name] }
+
+// without stands in for os.Getenv with every secret set but name.
+func without(name string) func(string) string {
+	return func(n string) string {
+		if n == name {
+			return ""
+		}
+		return secrets[n]
+	}
+}
+
+// bucket is the -r2-bucket flag, which make dev and make run always pass.
+var bucket = []string{"-r2-bucket", "petshop"}
 
 func TestParseArgs(t *testing.T) {
 	t.Parallel()
-	defaults := Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg", FFmpegPath: "ffmpeg", RunpodAPIKey: "test-key"}
+	defaults := Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg", FFmpegPath: "ffmpeg", RunpodAPIKey: "test-key",
+		R2Bucket: "petshop", R2: R2Credentials{AccountID: "test-account", KeyID: "test-key-id", Secret: "test-secret"}}
 	with := func(change func(*Config)) Config {
 		c := defaults
 		change(&c)
@@ -40,7 +55,7 @@ func TestParseArgs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ParseArgs(tt.args, withKey, io.Discard)
+			got, err := ParseArgs(append(bucket, tt.args...), withKey, io.Discard)
 
 			if err != nil || got != tt.want {
 				t.Errorf("ParseArgs(%q) = %+v, %v; want %+v", tt.args, got, err, tt.want)
@@ -63,7 +78,11 @@ func TestParseArgsRejects(t *testing.T) {
 		{name: "port too small", args: []string{"-port", "0"}, getenv: withKey},
 		{name: "port too large", args: []string{"-port", "70000"}, getenv: withKey},
 		{name: "extra argument", args: []string{"extra"}, getenv: withKey},
-		{name: "missing Runpod API key", args: nil, getenv: withoutKey},
+		{name: "missing Runpod API key", args: bucket, getenv: without("RUNPOD_API_KEY")},
+		{name: "missing R2 bucket", args: nil, getenv: withKey},
+		{name: "missing R2 account", args: bucket, getenv: without("R2_ACCOUNT_ID")},
+		{name: "missing R2 key id", args: bucket, getenv: without("R2_ACCESS_KEY_ID")},
+		{name: "missing R2 secret", args: bucket, getenv: without("R2_SECRET_ACCESS_KEY")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

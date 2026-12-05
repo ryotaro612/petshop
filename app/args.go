@@ -20,6 +20,17 @@ type Config struct {
 	// RunpodAPIKey comes from RUNPOD_API_KEY, which op run sets from the
 	// 1Password reference in .env; never from a flag, which would show it in ps.
 	RunpodAPIKey string
+	// R2Bucket is the Cloudflare R2 bucket step 3 lends images to Runpod from.
+	R2Bucket string
+	// R2 holds the R2 account and API token, from R2_ACCOUNT_ID,
+	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, which op run sets like the
+	// Runpod key.
+	R2 R2Credentials
+}
+
+// R2Credentials sign the app's requests to Cloudflare R2.
+type R2Credentials struct {
+	AccountID, KeyID, Secret string
 }
 
 // ParseArgs reads the command-line flags (without the program name) and the
@@ -34,6 +45,7 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, or its name on the PATH")
+	flags.StringVar(&c.R2Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required)")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -58,9 +70,18 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	if c.FFmpegPath == "" {
 		return fail(fmt.Errorf("-ffmpeg must not be empty"))
 	}
+	if c.R2Bucket == "" {
+		return fail(fmt.Errorf("-r2-bucket must be set; make dev and make run pass R2_BUCKET"))
+	}
 	c.RunpodAPIKey = getenv("RUNPOD_API_KEY")
 	if c.RunpodAPIKey == "" {
 		err := errors.New("RUNPOD_API_KEY is not set; start the app with make run or make dev, which read it from 1Password")
+		fmt.Fprintln(output, err)
+		return Config{}, err
+	}
+	c.R2 = R2Credentials{AccountID: getenv("R2_ACCOUNT_ID"), KeyID: getenv("R2_ACCESS_KEY_ID"), Secret: getenv("R2_SECRET_ACCESS_KEY")}
+	if c.R2.AccountID == "" || c.R2.KeyID == "" || c.R2.Secret == "" {
+		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; start the app with make run or make dev, which read them from 1Password")
 		fmt.Fprintln(output, err)
 		return Config{}, err
 	}
