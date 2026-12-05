@@ -161,16 +161,13 @@ func (s Store) latestDraft(ctx context.Context, projectID string) (draft, error)
 	return dr, s.found(ctx, "load draft", err)
 }
 
-// addDraft keeps data as the project's draft with the edits e and key, the
-// fill's "#RRGGBB", empty when it was not filled.
-func (s Store) addDraft(ctx context.Context, projectID string, e retouch.Edits, key string, data []byte) error {
-	var keyColor *string
-	if key != "" {
-		keyColor = &key
-	}
+// addDraft keeps out as the project's draft with the edits e; a zero key
+// color is stored as NULL, since the draft was not filled.
+func (s Store) addDraft(ctx context.Context, projectID string, e retouch.Edits, out retouch.Result) error {
+	key := sql.NullString{String: out.Key.Hex(), Valid: out.Key != retouch.KeyColor{}}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO image_drafts (image_draft_id, project_id, transparent, key_color, data)
-		VALUES (?, ?, ?, ?, ?)`, uuid.NewV7().String(), projectID, e.Transparent, keyColor, data)
+		VALUES (?, ?, ?, ?, ?)`, uuid.NewV7().String(), projectID, e.Transparent, key, out.Data)
 	return s.logged(ctx, "store draft", err)
 }
 

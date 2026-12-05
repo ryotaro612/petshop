@@ -72,7 +72,7 @@ func TestApplyWithoutEdits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apply(no edits) = %v, want no error", err)
 	}
-	if !bytes.Equal(got.Data, in) || got.Key != nil {
+	if !bytes.Equal(got.Data, in) || got.Key != (retouch.KeyColor{}) {
 		t.Errorf("Apply(no edits) = %q, key %v; want the input unchanged and no key", got.Data, got.Key)
 	}
 }
@@ -98,7 +98,7 @@ func TestApplyFillPicksFarthestKey(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Apply(fill) = %v, want no error", err)
 			}
-			if got.Key == nil || *got.Key != tt.want {
+			if got.Key != retouch.KeyColor(tt.want) {
 				t.Errorf("Apply(fill) on a %v character: key = %v, want %v", tt.character, got.Key, tt.want)
 			}
 		})
@@ -156,7 +156,7 @@ func TestApplyTransparent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apply(transparent) = %v, want no error", err)
 	}
-	if !bytes.Equal(got.Data, cutOut) || got.Key != nil {
+	if !bytes.Equal(got.Data, cutOut) || got.Key != (retouch.KeyColor{}) {
 		t.Errorf("Apply(transparent) = %d bytes, key %v; want the remover's %d bytes and no key", len(got.Data), got.Key, len(cutOut))
 	}
 }
@@ -183,5 +183,29 @@ func TestApplyTransparentThenFill(t *testing.T) {
 	}
 	if px := pixels(t, got.Data); px[0] != cyan || px[1] != red {
 		t.Errorf("Apply(transparent, fill) pixels = %v, want [%v %v]", px, cyan, red)
+	}
+}
+
+func TestKeyColorHex(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		key  retouch.KeyColor
+		want string
+	}{
+		{name: "no fill", key: retouch.KeyColor{}, want: ""},
+		{name: "cyan", key: retouch.KeyColor(cyan), want: "#00FFFF"},
+		{name: "two digits per channel", key: retouch.KeyColor{R: 1, G: 2, B: 171, A: 255}, want: "#0102AB"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := tt.key.Hex()
+
+			if got != tt.want {
+				t.Errorf("KeyColor%v.Hex() = %q, want %q", tt.key, got, tt.want)
+			}
+		})
 	}
 }

@@ -51,12 +51,24 @@ func NewEditor(rembgPath string) Editor {
 	return Editor{Remover: NewRembg(rembgPath)}
 }
 
+// KeyColor is the flat color the fill paints. Every candidate is opaque, so
+// the zero value, transparent black, means that no fill ran.
+type KeyColor color.NRGBA
+
+// Hex writes k as "#RRGGBB", or "" for the zero value.
+func (k KeyColor) Hex() string {
+	if k == (KeyColor{}) {
+		return ""
+	}
+	return fmt.Sprintf("#%02X%02X%02X", k.R, k.G, k.B)
+}
+
 // Result is an image after Apply.
 type Result struct {
 	// Data is the edited image.
 	Data []byte
-	// Key is the color the fill painted, nil when the fill did not run.
-	Key *color.NRGBA
+	// Key is the color the fill painted, the zero value when it did not run.
+	Key KeyColor
 }
 
 // Apply returns data with the edits e applied. Without edits it returns data
@@ -84,7 +96,7 @@ func (ed Editor) Apply(ctx context.Context, data []byte, e Edits) (Result, error
 	if err := png.Encode(&buf, rgba); err != nil {
 		return Result{}, fmt.Errorf("encode: %w", err)
 	}
-	return Result{Data: buf.Bytes(), Key: &key}, nil
+	return Result{Data: buf.Bytes(), Key: KeyColor(key)}, nil
 }
 
 // keyColor returns the candidate farthest from every color in the

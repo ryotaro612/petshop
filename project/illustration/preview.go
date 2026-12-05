@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image/color"
 	"io"
 	"net/http"
 
@@ -101,19 +100,10 @@ func (p previewer) preview(ctx context.Context, projectID string, e retouch.Edit
 		p.images.logged(ctx, "edit image", err)
 		return draft{}, fmt.Errorf("%w: %w", errEdit, err)
 	}
-	keyHex := ""
-	if out.Key != nil {
-		keyHex = hex(*out.Key)
-	}
-	if err := p.images.addDraft(ctx, projectID, e, keyHex, out.Data); err != nil {
+	if err := p.images.addDraft(ctx, projectID, e, out); err != nil {
 		return draft{}, err
 	}
 	return p.images.draftFor(ctx, projectID, e)
-}
-
-// hex writes c as #RRGGBB.
-func hex(c color.NRGBA) string {
-	return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B)
 }
 
 // previewFailed titles the form's error when a preview fails.
