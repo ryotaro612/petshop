@@ -4,7 +4,10 @@
 package test
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -54,7 +57,7 @@ func run(m *testing.M) int {
 	client := runpod.New("test-key", fakeRunpod.Client())
 	client.BaseURL = fakeRunpod.URL
 	// TestMain has no t.Context(); the server lives until run returns.
-	sut := httptest.NewServer(app.NewMux(client, db, slog.New(slog.DiscardHandler)))
+	sut := httptest.NewServer(app.NewMux(client, db, slog.New(slog.DiscardHandler), "rembg"))
 	defer sut.Close()
 	baseURL = sut.URL
 
@@ -273,7 +276,7 @@ func TestProjects(t *testing.T) {
 		if err := expect.Page(page).ToHaveTitle(name + " | Petshop"); err != nil {
 			t.Error(err)
 		}
-		if err := expect.Locator(page.Locator(`.step[aria-current="step"]`)).ToHaveText("1. Name"); err != nil {
+		if err := expect.Locator(page.Locator(`cds-progress-step[state="current"]`)).ToHaveAttribute("label", "Name"); err != nil {
 			t.Error(err)
 		}
 		if err := expect.Locator(navEntry(page, "/")).ToHaveAttribute("active", anyValue); err != nil {
@@ -328,14 +331,15 @@ func TestProjects(t *testing.T) {
 		t.Parallel()
 		page, base := newPage(t)
 		goTo(t, page, base+"/projects/new")
-		// Spaces pass the browser's required check but not the server's.
-		if err := page.GetByLabel("Project name").Fill("   "); err != nil {
-			t.Fatal(err)
-		}
+		// The field is left empty: the browser's own check is off, so the
+		// server's message shows in the field's Carbon invalid state.
 		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save"}).Click(); err != nil {
 			t.Fatal(err)
 		}
-		if err := expect.Locator(page.GetByRole("alert")).ToHaveText("Enter a name."); err != nil {
+		if err := expect.Locator(page.Locator("cds-text-input#project-name")).ToHaveAttribute("invalid", ""); err != nil {
+			t.Error(err)
+		}
+		if err := expect.Locator(page.GetByText("Enter a name.")).ToBeVisible(); err != nil {
 			t.Error(err)
 		}
 		if err := expect.Page(page).ToHaveURL(base + "/projects/new"); err != nil {
@@ -370,7 +374,7 @@ func TestProjects(t *testing.T) {
 		name := uniqueName(t, "e2e delete")
 		page, base := newProject(t, name)
 		goTo(t, page, base+"/")
-		if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Options for " + name}).Click(); err != nil {
+		if err := tile(page, name).GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Options"}).Click(); err != nil {
 			t.Fatal(err)
 		}
 		if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"}).Click(); err != nil {
@@ -390,4 +394,149 @@ func TestProjects(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// TestImageStep covers what needs a browser in step 2: Datastar posting the
+// file in a multipart form, the draft image loading, and the list updating.
+func TestImageStep(t *testing.T) {
+	t.Parallel()
+	page, _ := newProject(t, uniqueName(t, "e2e image"))
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Image"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	// Choosing an edit before a file posts nothing; choosing the file then
+	// previews it with the edit, through Carbon's uploader and checkbox.
+	if err := page.GetByText("Add chroma key background").Click(); err != nil {
+		t.Fatal(err)
+	}
+	chooser, err := page.ExpectFileChooser(func() error {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Add image"}).Click()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := chooser.SetFiles([]playwright.InputFile{{Name: "dot.png", MimeType: "image/png", Buffer: transparentPNG(t)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft")).ToContainText("Key color"); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Locator("#image-draft").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#project-images .image-tile")).ToHaveCount(1); err != nil {
+		t.Error(err)
+	}
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Use for the video"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#project-images")).ToContainText("Selected for the video"); err != nil {
+		t.Error(err)
+	}
+	// The progress indicator's completed steps open their pages.
+	if err := page.Locator(`cds-progress-step[label="Name"]`).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator(`cds-progress-step[state="current"]`)).ToHaveAttribute("label", "Name"); err != nil {
+		t.Error(err)
+	}
+}
+
+// transparentPNG is a 2x2 fully transparent PNG.
+func transparentPNG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestSaveWaitsForEdits checks that Save and the edits are disabled, and the
+// preview covered by a loading indicator, while new edits run, so the draft they replace cannot be saved and one preview
+// runs at a time, and that the edit still reaches the server.
+func TestSaveWaitsForEdits(t *testing.T) {
+	t.Parallel()
+	page, _ := newProject(t, uniqueName(t, "e2e busy"))
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Image"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	chooser, err := page.ExpectFileChooser(func() error {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Add image"}).Click()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := chooser.SetFiles([]playwright.InputFile{{Name: "dot.png", MimeType: "image/png", Buffer: transparentPNG(t)}}); err != nil {
+		t.Fatal(err)
+	}
+	save := page.Locator(`#image-draft cds-button[kind="primary"]`)
+	if err := expect.Locator(save).Not().ToHaveAttribute("disabled", ""); err != nil {
+		t.Fatal(err)
+	}
+	// Hold the next preview, so the edits stay running while Save is checked.
+	release := make(chan struct{})
+	if err := page.Route("**/images/draft", func(r playwright.Route) {
+		<-release
+		r.Continue()
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := page.GetByText("Add chroma key background").Click(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := expect.Locator(save).ToHaveAttribute("disabled", ""); err != nil {
+		t.Errorf("Save while the edits run: %v", err)
+	}
+	if err := expect.Locator(page.Locator("cds-checkbox#image-transparent")).ToHaveAttribute("readonly", ""); err != nil {
+		t.Errorf("Remove background while the edits run: %v", err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft cds-loading")).ToBeVisible(); err != nil {
+		t.Errorf("loading indicator while the edits run: %v", err)
+	}
+	close(release)
+	if err := expect.Locator(save).Not().ToHaveAttribute("disabled", ""); err != nil {
+		t.Errorf("Save after the edits: %v", err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft")).ToContainText("Key color"); err != nil {
+		t.Errorf("preview after ticking the fill: %v", err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft cds-loading")).ToBeHidden(); err != nil {
+		t.Errorf("loading indicator after the edits: %v", err)
+	}
+}
+
+// TestRemoveFileDiscardsPreview checks that removing the chosen file also
+// discards the preview made from it, so it cannot be saved.
+func TestRemoveFileDiscardsPreview(t *testing.T) {
+	t.Parallel()
+	page, _ := newProject(t, uniqueName(t, "e2e remove"))
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Image"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	chooser, err := page.ExpectFileChooser(func() error {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Add image"}).Click()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := chooser.SetFiles([]playwright.InputFile{{Name: "dot.png", MimeType: "image/png", Buffer: transparentPNG(t)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#image-draft img")).ToHaveCount(1); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove the image"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := expect.Locator(page.Locator("#image-draft img")).ToHaveCount(0); err != nil {
+		t.Errorf("preview after removing the file: %v", err)
+	}
+	if err := expect.Locator(page.Locator(`#image-draft cds-button[kind="primary"]`)).ToHaveAttribute("disabled", ""); err != nil {
+		t.Errorf("Save after removing the file: %v", err)
+	}
 }
