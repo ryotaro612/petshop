@@ -7,6 +7,7 @@ Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the 
 - Name a primary key after its table (`image_id`, not `id`), so joins and foreign keys read clearly (ID Required).
 - Generate keys in Go as UUIDv7 text, because SQLite has no UUID type and version 7's time order appends new rows to the primary-key index.
 - Declare a `FOREIGN KEY` for every reference to another table (Keyless Entry). SQLite enforces them only when each connection sets `PRAGMA foreign_keys = ON`, which `db.Open` does in its DSN; so a migration that drops a referenced table deletes or blocks its referencing rows.
+- Rebuild a table to drop a column with a foreign key, which SQLite's `DROP COLUMN` refuses: golang-migrate runs each migration in a transaction, where foreign keys cannot be turned off, so copy the table and its children into new tables, drop the old ones child first, and rename the new ones, which updates the foreign keys that point at them (`0002`). Test both directions on a copy of `petshop.sqlite` with `sqlite3`, since `make dev` applies a new migration to the real file as soon as it is saved.
 - Store one value per column: no comma-separated lists (Jaywalking) and no numbered columns such as `tag1`, `tag2` (Multicolumn Attributes); use a dependent table instead.
 - Give each attribute its own typed column instead of generic attribute-name and value rows (Entity-Attribute-Value).
 - Point a foreign key at exactly one table; do not store a table name next to an id (Polymorphic Associations).
