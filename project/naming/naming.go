@@ -6,6 +6,7 @@ package naming
 import (
 	"net/http"
 
+	"github.com/a-h/templ"
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/starfederation/datastar-go/datastar"
@@ -34,7 +35,7 @@ func NewCreateHandler(store project.Store) http.Handler {
 		}
 		p, err := store.Create(r.Context(), name)
 		if err != nil {
-			showProblem(sse, createPath, name, "Could not create the project.")
+			showSaveProblem(sse, createPath, name, "Could not create the project")
 			return
 		}
 		path := "/projects/" + p.ProjectID
@@ -71,7 +72,7 @@ func NewRenameHandler(store project.Store) http.Handler {
 			return
 		}
 		if err := store.Rename(r.Context(), p.ProjectID, name); err != nil {
-			showProblem(sse, action, name, "Could not save the name.")
+			showSaveProblem(sse, action, name, "Could not save the name")
 			return
 		}
 		p.Name = name
@@ -92,22 +93,27 @@ func servePage(w http.ResponseWriter, r *http.Request, p project.Project) {
 }
 
 // validName returns the trimmed name from the form's value, or shows the form
-// posting to action with the problem and reports false.
+// posting to action with the problem on the field and reports false.
 func validName(sse *datastar.ServerSentEventGenerator, action, value string) (string, bool) {
 	name, problem := project.Name(value).Validate()
 	if problem != "" {
-		showProblem(sse, action, value, problem)
+		show(sse, nameForm(action, value, problem, ""))
 		return "", false
 	}
 	return name, true
 }
 
-// showProblem shows the form posting to action with value and problem, and
-// brings the Save button back. Datastar morphs the patched form into the
-// shown one, so its data-signals attribute does not run again; the response
-// must set $nameStatus itself.
-func showProblem(sse *datastar.ServerSentEventGenerator, action, value, problem string) {
-	sse.PatchElementTempl(nameForm(action, value, problem))
+// showSaveProblem shows the form posting to action with value and why it
+// could not be saved.
+func showSaveProblem(sse *datastar.ServerSentEventGenerator, action, value, problem string) {
+	show(sse, nameForm(action, value, "", problem))
+}
+
+// show patches form in and brings the Save button back. Datastar morphs the
+// patched form into the shown one, so its data-signals attribute does not run
+// again; the response must set $nameStatus itself.
+func show(sse *datastar.ServerSentEventGenerator, form templ.Component) {
+	sse.PatchElementTempl(form)
 	sse.MarshalAndPatchSignals(map[string]string{"nameStatus": ""})
 }
 

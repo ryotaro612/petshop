@@ -1,26 +1,9 @@
 package naming
 
 import (
-	"strconv"
-
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
 )
-
-// projectSteps names the steps in order, for the step indicator.
-var projectSteps = []string{"Name", "Image", "Transparent image", "Video", "Sprite sheet"}
-
-templ stepIndicator(current int) {
-	<ol class="steps" aria-label="Steps">
-		for i, name := range projectSteps {
-			if i+1 == current {
-				<li class="step step-current cds--type-heading-compact-01" aria-current="step">{ strconv.Itoa(i+1) }. { name }</li>
-			} else {
-				<li class="step step-later cds--type-body-compact-01">{ strconv.Itoa(i+1) }. { name }</li>
-			}
-		}
-	</ol>
-}
 
 // body is step 1: for a project that does not exist yet (no ProjectID), the
 // empty form that creates it; for an existing one, its name to change.
@@ -28,13 +11,14 @@ templ body(p project.Project) {
 	@layout.Stylesheet("project.css")
 	if p.ProjectID == "" {
 		<h1 class="cds--type-heading-04">New project</h1>
-		@stepIndicator(1)
-		@nameForm(createPath, "", "")
+		@project.StepIndicator(p, 1)
+		@nameForm(createPath, "", "", "")
+		@project.StepNav(p, 1)
 	} else {
 		<h1 class="cds--type-heading-04">{ p.Name }</h1>
-		@stepIndicator(1)
-		@nameForm(renamePath(p), p.Name, "")
-		<cds-button kind="secondary" disabled>Next: Image (not available yet)</cds-button>
+		@project.StepIndicator(p, 1)
+		@nameForm(renamePath(p), p.Name, "", "")
+		@project.StepNav(p, 1)
 	}
 }
 
@@ -43,35 +27,52 @@ templ body(p project.Project) {
 // button's place while saving ("Saving…") and after a rename ("Saved", for
 // 1.5 seconds), so nothing shifts. The handlers set the signal in each
 // response.
-templ nameForm(action, value, problem string) {
-	<form
-		id="project-name-form"
-		class="project-name-form"
-		data-signals:name-status="''"
-		data-on:submit__prevent={ "$nameStatus = 'active'; @post('" + action + "', {contentType: 'form'})" }
-	>
-		<label for="project-name">Project name</label>
-		<input id="project-name" name="name" type="text" maxlength="100" autocomplete="off" required value={ value }/>
-		if problem != "" {
-			<p class="form-problem" role="alert">{ problem }</p>
-		}
-		<div class="form-submit">
-			// cds-button's own button sits in shadow DOM, outside the form, so it
-			// cannot submit it; requestSubmit validates and fires the form's submit.
-			<cds-button
-				kind="primary"
-				data-show="$nameStatus == ''"
-				data-on:click="el.closest('form').requestSubmit()"
-			>Save</cds-button>
-			// Hidden until Datastar's data-show takes over, so the first paint shows only the button.
-			<cds-inline-loading
-				status="inactive"
-				style="display: none"
-				data-show="$nameStatus != ''"
-				data-attr:status="$nameStatus || 'inactive'"
-				data-text="$nameStatus == 'finished' ? 'Saved' : 'Saving…'"
-				data-on:cds-inline-loading-onsuccess="$nameStatus = ''"
-			>Saving…</cds-inline-loading>
-		</div>
-	</form>
+// A bad name shows on the field (fieldProblem), in Carbon's invalid state; a
+// failure to save shows above the button (saveProblem), in an inline
+// notification, as Carbon places form errors. The browser's own validation is
+// off (novalidate), so only these show.
+templ nameForm(action, value, fieldProblem, saveProblem string) {
+	// A white panel (Carbon's base tile, one layer up) marks what the user enters.
+	<cds-tile id="project-name-form" class="input-panel">
+		<form
+			class="project-name-form"
+			novalidate
+			data-signals:name-status="''"
+			data-on:submit__prevent={ "$nameStatus = 'active'; @post('" + action + "', {contentType: 'form'})" }
+		>
+			// Its input sits in shadow DOM, which joins the form through the
+			// formdata event but does not submit it on Enter, so the keydown does.
+			<cds-text-input
+				id="project-name"
+				name="name"
+				label="Project name"
+				autocomplete="off"
+				value={ value }
+				invalid?={ fieldProblem != "" }
+				invalid-text={ fieldProblem }
+				data-on:keydown="evt.key === 'Enter' && el.closest('form').requestSubmit()"
+			></cds-text-input>
+			if saveProblem != "" {
+				<cds-inline-notification kind="error" hide-close-button title={ saveProblem } subtitle="Try again; if it keeps failing, check the app's log."></cds-inline-notification>
+			}
+			<div class="form-submit">
+				// cds-button's own button sits in shadow DOM, outside the form, so it
+				// cannot submit it; requestSubmit validates and fires the form's submit.
+				<cds-button
+					kind="primary"
+					data-show="$nameStatus == ''"
+					data-on:click="el.closest('form').requestSubmit()"
+				>Save</cds-button>
+				// Hidden until Datastar's data-show takes over, so the first paint shows only the button.
+				<cds-inline-loading
+					status="inactive"
+					style="display: none"
+					data-show="$nameStatus != ''"
+					data-attr:status="$nameStatus || 'inactive'"
+					data-text="$nameStatus == 'finished' ? 'Saved' : 'Saving…'"
+					data-on:cds-inline-loading-onsuccess="$nameStatus = ''"
+				>Saving…</cds-inline-loading>
+			</div>
+		</form>
+	</cds-tile>
 }
