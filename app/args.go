@@ -92,13 +92,13 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	}
 	c.RunpodAPIKey = getenv("RUNPOD_API_KEY")
 	if c.RunpodAPIKey == "" {
-		err := errors.New("RUNPOD_API_KEY is not set; start the app with make run or make dev, which read it from 1Password")
+		err := errors.New("RUNPOD_API_KEY is not set; start the app with make run, which reads it from 1Password, or with make dev, which needs no key")
 		fmt.Fprintln(output, err)
 		return Config{}, err
 	}
 	c.R2 = R2Credentials{AccountID: getenv("R2_ACCOUNT_ID"), KeyID: getenv("R2_ACCESS_KEY_ID"), Secret: getenv("R2_SECRET_ACCESS_KEY")}
 	if c.R2.AccountID == "" || c.R2.KeyID == "" || c.R2.Secret == "" {
-		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; start the app with make run or make dev, which read them from 1Password")
+		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; start the app with make run, which reads them from 1Password, or with make dev, which needs none")
 		fmt.Fprintln(output, err)
 		return Config{}, err
 	}
