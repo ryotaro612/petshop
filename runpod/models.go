@@ -8,9 +8,24 @@ import "sort"
 type Model struct {
 	Slug string // the {model} in https://api.runpod.ai/v2/{model}/run
 	Name string
-	// prices maps each allowed duration in seconds to its price.
+	// prices maps each allowed duration in seconds to its price at 720p.
 	prices map[int]float64
-	Note   string
+	// rates maps each resolution the model offers to its price per second.
+	rates map[string]float64
+	Note  string
+}
+
+// Resolutions are the resolutions a video can be generated at, lowest first.
+var Resolutions = []string{"480p", "720p", "1080p"}
+
+// VideoPrice returns the estimated price of a video of the given resolution
+// and length, and false if the model does not offer them.
+func (m Model) VideoPrice(resolution string, seconds int) (float64, bool) {
+	rate, ok := m.rates[resolution]
+	if _, offered := m.prices[seconds]; !ok || !offered {
+		return 0, false
+	}
+	return rate * float64(seconds), true
 }
 
 // Durations returns the allowed durations in seconds, shortest first.
@@ -47,9 +62,11 @@ func Models() []Model {
 	return []Model{
 		{
 			Slug:   "wan-2-5",
-			Name:   "WAN 2.5 (720p)",
+			Name:   "WAN 2.5",
 			prices: perSecond(0.10, 3, 10),
-			Note:   "Shortest clips (3 s); generates audio as well. Follows the image's aspect ratio.",
+			// The docs price 5 s and 10 s videos; these rates scale them per second.
+			rates: map[string]float64{"480p": 0.05, "720p": 0.10, "1080p": 0.15},
+			Note:  "Shortest clips (3 s); generates audio as well. Follows the image's aspect ratio.",
 		},
 	}
 }

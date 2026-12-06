@@ -2,16 +2,21 @@
 package runpod
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 )
 
 // Client calls Runpod's API with one API key.
 type Client struct {
 	BaseURL string // https://api.runpod.io; tests point it at a fake server
-	apiKey  string
+	// PublicURL is where the Public Endpoints run jobs,
+	// https://api.runpod.ai/v2; tests point it at a fake server too.
+	PublicURL string
+	apiKey    string
 	// httpClient is shared by pointer, so the app uses one client and one
 	// connection pool for every call.
 	httpClient *http.Client
@@ -22,6 +27,7 @@ type Client struct {
 func New(apiKey string, httpClient *http.Client) Client {
 	return Client{
 		BaseURL:    "https://api.runpod.io",
+		PublicURL:  "https://api.runpod.ai/v2",
 		apiKey:     apiKey,
 		httpClient: httpClient,
 	}
@@ -41,11 +47,29 @@ func (e StatusError) Error() string {
 // Get sends GET path with the API key and decodes the JSON answer into v. A
 // status other than 200 OK is returned as a StatusError.
 func (c Client) Get(ctx context.Context, path string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
+	return c.call(ctx, http.MethodGet, c.BaseURL, path, nil, v)
+}
+
+// call sends method base+path with the API key and body, when it is not nil,
+// as JSON, and decodes the JSON answer into v. A status other than 200 OK is
+// returned as a StatusError.
+func (c Client) call(ctx context.Context, method, base, path string, body, v any) error {
+	var reqBody io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("runpod %s: %w", path, err)
+		}
+		reqBody = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, reqBody)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("runpod %s: %w", path, err)

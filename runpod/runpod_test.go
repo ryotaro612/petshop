@@ -22,6 +22,7 @@ func newFake(t *testing.T, status int, body string) (Client, *http.Request) {
 	t.Cleanup(server.Close)
 	client := New("test-key", server.Client())
 	client.BaseURL = server.URL
+	client.PublicURL = server.URL
 	return client, got
 }
 
