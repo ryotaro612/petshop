@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,12 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ryotaro612/petshop/r2"
 	"github.com/ryotaro612/petshop/runpod"
 	"github.com/ryotaro612/petshop/runpod/fake"
 )
 
 // start starts a fake whose jobs stay queued for queued and in progress for
-// running, with a client pointed at it, and returns the video it serves.
+// running, and returns a client pointed at it and the video it serves.
 func start(t *testing.T, queued, running time.Duration) (runpod.Client, []byte) {
 	t.Helper()
 	video := filepath.Join(t.TempDir(), "video.mp4")
@@ -30,11 +32,42 @@ func start(t *testing.T, queued, running time.Duration) (runpod.Client, []byte) 
 		t.Fatal(err)
 	}
 	client := runpod.New("unused", http.DefaultClient)
-	client.PublicURL = sut.URL
+	client.BaseURL, client.PublicURL = sut.URL, sut.URL
 	return client, data
 }
 
-var input = runpod.VideoInput{Prompt: "She waves", Duration: 3, Resolution: "720p", Seed: 1}
+// input is a job's input, with an image lent from a fake bucket, since the
+// fake downloads it.
+func input(t *testing.T) runpod.VideoInput {
+	t.Helper()
+	return runpod.VideoInput{Prompt: "She waves", Image: lend(t, "source.png", []byte("image bytes")), Duration: 3, Resolution: "720p", Seed: 1}
+}
+
+// lendFrom puts data in a new fake bucket through the app's R2 client and
+// returns its presigned URL and the client.
+func lendFrom(t *testing.T, key string, data []byte) (string, r2.Bucket) {
+	t.Helper()
+	sut, err := fake.StartBucket(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bucket, err := r2.NewAt(sut.Endpoint, false, "fake", "fake", "petshop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url, err := bucket.Lend(t.Context(), key, "image/png", data, time.Hour)
+	if err != nil {
+		t.Fatalf("Lend to the fake bucket = %v, want no error", err)
+	}
+	return url, bucket
+}
+
+// lend is lendFrom's URL.
+func lend(t *testing.T, key string, data []byte) string {
+	t.Helper()
+	url, _ := lendFrom(t, key, data)
+	return url
+}
 
 // fields decodes a raw answer, to check the fields Runpod sends that the
 // app does not read.
@@ -50,7 +83,7 @@ func fields(t *testing.T, raw []byte) map[string]any {
 func TestQueuedJob(t *testing.T) {
 	t.Parallel()
 	client, _ := start(t, time.Hour, time.Hour)
-	job, err := client.StartVideo(t.Context(), "wan-2-5", input)
+	job, err := client.StartVideo(t.Context(), "wan-2-5", input(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +102,7 @@ func TestQueuedJob(t *testing.T) {
 func TestRunningJob(t *testing.T) {
 	t.Parallel()
 	client, _ := start(t, 0, time.Hour)
-	job, err := client.StartVideo(t.Context(), "wan-2-5", input)
+	job, err := client.StartVideo(t.Context(), "wan-2-5", input(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +121,7 @@ func TestRunningJob(t *testing.T) {
 func TestCompletedJob(t *testing.T) {
 	t.Parallel()
 	client, data := start(t, 0, 0)
-	job, err := client.StartVideo(t.Context(), "wan-2-5", input)
+	job, err := client.StartVideo(t.Context(), "wan-2-5", input(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,5 +158,60 @@ func TestStartWithoutVideo(t *testing.T) {
 
 	if err == nil {
 		t.Error("Start with a missing video = nil error, want one, so the app does not start")
+	}
+}
+
+func TestRunRefusesUnreadableImage(t *testing.T) {
+	t.Parallel()
+	client, _ := start(t, 0, 0)
+	in := input(t)
+	in.Image = client.PublicURL + "/missing.png"
+
+	_, err := client.StartVideo(t.Context(), "wan-2-5", in)
+
+	// Runpod downloads the image, and answers 400 when it cannot.
+	if status, ok := errors.AsType[runpod.StatusError](err); !ok || status.Code != http.StatusBadRequest {
+		t.Errorf("StartVideo with an image the fake cannot read = %v, want 400", err)
+	}
+}
+
+func TestBalance(t *testing.T) {
+	t.Parallel()
+	client, _ := start(t, 0, 0)
+	var got struct {
+		Amount float64 `json:"balanceAmount"`
+		Mode   string  `json:"billingMode"`
+	}
+
+	err := client.Get(t.Context(), "/v2/billing/balance", &got)
+
+	if err != nil || got.Amount != fake.Balance || got.Mode != "PREPAID" {
+		t.Errorf("GET /v2/billing/balance = %+v, %v; want the fake's prepaid balance, %v", got, err, fake.Balance)
+	}
+}
+
+func TestBucketLendsAndRemoves(t *testing.T) {
+	t.Parallel()
+	data := bytes.Repeat([]byte("image bytes "), 20000)
+	url, bucket := lendFrom(t, "videos/1/source", data)
+
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	removeErr := bucket.Remove(t.Context(), "videos/1/source")
+	after, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after.Body.Close()
+
+	if resp.StatusCode != http.StatusOK || !bytes.Equal(got, data) {
+		t.Errorf("GET of the presigned URL = %d with %d bytes, want 200 with the %d bytes lent", resp.StatusCode, len(got), len(data))
+	}
+	if removeErr != nil || after.StatusCode != http.StatusNotFound {
+		t.Errorf("Remove = %v, then GET = %d; want no error, then 404", removeErr, after.StatusCode)
 	}
 }

@@ -25,9 +25,16 @@ type Bucket struct {
 // New returns the bucket name of the account accountID, signed in with an
 // API token's access key id and secret.
 func New(accountID, keyID, secret, name string) (Bucket, error) {
-	client, err := minio.New(accountID+".r2.cloudflarestorage.com", &minio.Options{
+	return NewAt(accountID+".r2.cloudflarestorage.com", true, keyID, secret, name)
+}
+
+// NewAt returns the bucket name on the S3-compatible server at endpoint, a
+// host and port, over HTTPS when secure is true; the app's fake R2 is
+// reached this way.
+func NewAt(endpoint string, secure bool, keyID, secret, name string) (Bucket, error) {
+	client, err := minio.New(endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(keyID, secret, ""),
-		Secure: true,
+		Secure: secure,
 		Region: "auto",
 	})
 	if err != nil {

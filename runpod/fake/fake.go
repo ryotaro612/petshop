@@ -1,12 +1,14 @@
-// Package fake stands in for Runpod's video Public Endpoints and the R2
-// bucket, so step 3 can be tried without paid requests (petshop -fake-runpod,
-// which make dev passes). It answers /run and /status like Runpod and serves
-// one MP4 as every job's result.
+// Package fake stands in for what the app reaches outside itself: Runpod's
+// video Public Endpoints and its balance (Server), and the R2 bucket
+// (Bucket). With them, the whole app runs without paid requests or secrets
+// (petshop -fake-runpod, which make dev passes). The Server answers /run and
+// /status like Runpod and serves one MP4 as every job's result.
 //
 // It follows these specifications, and the real run recorded in
 // outputs/wan25-*.jsonl:
 //   - /run and /status: https://docs.runpod.io/serverless/endpoints/operation-reference
 //   - WAN 2.5's input and output: https://docs.runpod.io/public-endpoints/models/wan-2-5
+//   - the balance: https://docs.runpod.io/api-reference-v2 (GET /v2/billing/balance)
 package fake
 
 import (
@@ -25,11 +27,15 @@ import (
 	"github.com/ryotaro612/petshop/runpod"
 )
 
-// Server is a fake of Runpod's Public Endpoints on 127.0.0.1. Its jobs live
-// in memory, so after a restart it no longer knows them and answers 404, as
-// Runpod does for a job it has forgotten.
+// Balance is the balance the fake reports, in USD.
+const Balance = 100.00
+
+// Server is a fake of Runpod on 127.0.0.1: its Public Endpoints and its
+// balance. Its jobs live in memory, so after a restart it no longer knows
+// them and answers 404, as Runpod does for a job it has forgotten.
 type Server struct {
-	// URL is where it listens; point runpod.Client's PublicURL at it.
+	// URL is where it listens; point runpod.Client's BaseURL and PublicURL
+	// at it.
 	URL string
 	// queued and running are how long a job stays IN_QUEUE, then IN_PROGRESS.
 	queued, running time.Duration
@@ -69,6 +75,9 @@ func Start(ctx context.Context, video string, queued, running time.Duration) (Se
 
 func (s Server) handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v2/billing/balance", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"balanceAmount": Balance, "billingMode": "PREPAID"})
+	})
 	mux.HandleFunc("POST /{model}/run", s.run)
 	mux.HandleFunc("GET /{model}/status/{id}", s.status)
 	mux.HandleFunc("GET /videos/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +87,9 @@ func (s Server) handler() http.Handler {
 }
 
 // run accepts a job, as Runpod's /run does
-// (https://docs.runpod.io/serverless/endpoints/operation-reference).
+// (https://docs.runpod.io/serverless/endpoints/operation-reference). Like
+// Runpod, it downloads the image the job names, and refuses a job whose
+// image it cannot read, so a broken upload or URL shows up here.
 func (s Server) run(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Input runpod.VideoInput `json:"input"`
@@ -86,6 +97,12 @@ func (s Server) run(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, `{"error": "invalid JSON"}`, http.StatusBadRequest)
 		return
+	}
+	if resp, err := http.Get(body.Input.Image); err != nil || resp.StatusCode != http.StatusOK {
+		http.Error(w, `{"error": "Invalid image URL"}`, http.StatusBadRequest)
+		return
+	} else {
+		resp.Body.Close()
 	}
 	// Runpod's ids are a UUID with a suffix, such as "d5401530-…-e1".
 	id := uuid.NewV4().String() + "-e1"
@@ -143,15 +160,3 @@ func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
 }
-
-// Lender stands in for the R2 bucket: the fake Runpod never downloads the
-// image, so it keeps nothing and returns a URL that is never fetched.
-type Lender struct{}
-
-// Lend returns a placeholder URL for key.
-func (Lender) Lend(_ context.Context, key, _ string, _ []byte, _ time.Duration) (string, error) {
-	return "https://fake-runpod.invalid/" + key, nil
-}
-
-// Remove does nothing, since Lend kept nothing.
-func (Lender) Remove(context.Context, string) error { return nil }
