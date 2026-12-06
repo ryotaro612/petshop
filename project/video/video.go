@@ -112,7 +112,20 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 			return
 		}
 		s.patchList(sse, r, p)
+		s.patchSteps(sse, r, p)
 	})
+}
+
+// patchSteps shows the step indicator and the Back and Next links again,
+// since selecting a video, or deleting the selected one, opens or closes
+// step 4. When the project cannot be read again, they stay as they were.
+func (s Step) patchSteps(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
+	p, err := s.projects.Get(r.Context(), p.ProjectID)
+	if err != nil {
+		return
+	}
+	sse.PatchElementTempl(project.StepIndicator(p, 3))
+	sse.PatchElementTempl(project.StepNav(p, 3))
 }
 
 // patchList shows the project's videos.

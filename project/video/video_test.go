@@ -409,3 +409,24 @@ func TestTileKeepsFailure(t *testing.T) {
 		t.Errorf("a failed video's message changed after another poll:\n%s", page)
 	}
 }
+
+func TestSelectOpensSheetStep(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	id := a.generated(t)
+	a.runpod.Complete(0.3)
+	a.worker.Poll(t.Context())
+	before := a.page(t)
+
+	body := a.do(t, http.MethodPost, Path(a.projectID)+"/"+id+"/select", nil, "").Body.String()
+
+	// Step 4 needs a selected video, so its links appear only with one.
+	if strings.Contains(before, project.SheetPath(a.projectID)) {
+		t.Errorf("GET %s with no selected video links to step 4", Path(a.projectID))
+	}
+	for _, want := range []string{`id="project-step-nav"`, `href="` + project.SheetPath(a.projectID) + `"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("POST %s/%s/select: body is missing %q", Path(a.projectID), id, want)
+		}
+	}
+}
