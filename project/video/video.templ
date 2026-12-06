@@ -1,0 +1,217 @@
+package video
+
+import (
+	"github.com/ryotaro612/petshop/layout"
+	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/video/studio"
+	"strconv"
+	"strings"
+)
+
+// body is step 3: the form that generates a video from the image selected in
+// step 2, and the project's videos with their prompts.
+templ body(p project.Project, imageID string, g studio.Listing) {
+	@layout.Stylesheet("project.css")
+	@layout.Stylesheet("video.css")
+	<h1 class="cds--type-heading-04">{ p.Name }</h1>
+	@project.StepIndicator(p, 3)
+	@generateForm(p, imageID)
+	@videoList(p, g)
+	@project.StepNav(p, 3)
+}
+
+// videoList is the project's videos, newest first, so the user can compare
+// them and reuse a prompt while writing the next one (S3.3).
+templ videoList(p project.Project, g studio.Listing) {
+	<section id="project-videos" class="project-videos">
+		<h2 class="cds--type-heading-03">Videos</h2>
+		if len(g.Videos) == 0 {
+			<p>No videos yet. Write a prompt, then generate one.</p>
+		}
+		<ul class="video-tiles">
+			for _, v := range g.Videos {
+				@videoTile(p, v, g.Selected)
+			}
+		</ul>
+	</section>
+}
+
+// videoTile is one video with what made it. Carbon's line tabs, which its
+// guidelines prescribe inside a component, show one of the video, its source
+// image, its prompts and its properties at a time, so the tile stays small;
+// the actions stay visible under them. Tabs suit these distinct contents,
+// where Carbon keeps the content switcher for alternate views of one content.
+// Switching away from the video pauses it, since WAN 2.5's videos have sound.
+templ videoTile(p project.Project, v studio.Video, selected string) {
+	<li id={ "video-" + v.VideoID } class="video-tile">
+		<cds-tabs
+			class="video-tile-tabs"
+			value="video"
+			size="sm"
+			data-on:cds-tabs-selected="el.closest('li').querySelector('video')?.pause()"
+		>
+			@tileTab(v, "video", "Video")
+			@tileTab(v, "image", "Image")
+			@tileTab(v, "prompt", "Prompt")
+			@tileTab(v, "properties", "Properties")
+		</cds-tabs>
+		@tilePanel(v, "video", false) {
+			@videoMedia(p, v)
+		}
+		@tilePanel(v, "image", true) {
+			<img class="video-tile-source" src={ "/images/" + v.ImageID } alt="The image the video was generated from"/>
+		}
+		@tilePanel(v, "prompt", true) {
+			@copyableText("Prompt", v.Prompt)
+			if v.NegativePrompt != "" {
+				@copyableText("Negative prompt", v.NegativePrompt)
+			}
+		}
+		@tilePanel(v, "properties", true) {
+			// Label–value pairs, as Carbon shows one item's read-only details:
+			// a table's rows would invite comparing, and one video has nothing
+			// to compare.
+			<dl class="video-tile-properties">
+				for _, prop := range properties(v) {
+					<div>
+						<dt class="cds--type-label-01">{ prop.label }</dt>
+						<dd class="cds--type-body-compact-01">{ prop.value }</dd>
+					</div>
+				}
+			</dl>
+		}
+		@videoActions(p, v, selected)
+	</li>
+}
+
+// copyableText is text under its label, with Carbon's copy button in its
+// top-right corner. The block's end padding is the button's width, so the
+// text never runs under it. Carbon's button only shows its confirmation, so
+// its click writes the text itself.
+templ copyableText(label, text string) {
+	<div class="video-tile-copyable">
+		<p class="cds--type-label-01">{ label }</p>
+		<p class="cds--type-body-compact-01">{ text }</p>
+		<cds-copy-button
+			class="video-tile-copy"
+			size="sm"
+			feedback="Copied to clipboard"
+			data-text={ text }
+			data-on:click="navigator.clipboard.writeText(el.dataset.text)"
+		>Copy { strings.ToLower(label) }</cds-copy-button>
+	</div>
+}
+
+// tileTab is v's tab named name, labeled label, which shows its panel.
+templ tileTab(v studio.Video, name, label string) {
+	<cds-tab id={ tileID(v, "tab-"+name) } target={ tileID(v, "panel-"+name) } value={ name }>{ label }</cds-tab>
+}
+
+// tilePanel is the panel of v's tab named name; every panel but the video's
+// starts hidden, as cds-tabs would hide it once it loads. It takes keyboard
+// focus, as Carbon's tab panels do, so its content can be reached and read
+// without a pointer.
+templ tilePanel(v studio.Video, name string, hidden bool) {
+	<div id={ tileID(v, "panel-"+name) } class="video-tile-panel" role="tabpanel" tabindex="0" aria-labelledby={ tileID(v, "tab-"+name) } hidden?={ hidden }>
+		{ children... }
+	</div>
+}
+
+// videoMedia is the video once it is done, why it failed, or its progress.
+// While the job runs, it asks for itself every few seconds; only it and the
+// actions are replaced, so the chosen tab and the other videos keep their
+// state.
+templ videoMedia(p project.Project, v studio.Video) {
+	<div
+		id={ tileID(v, "media") }
+		class="video-tile-media"
+		if v.Running() {
+			data-on-interval__duration.5s={ "@get('" + Path(p.ProjectID) + "/" + v.VideoID + "')" }
+		}
+	>
+		if v.Done {
+			<video src={ "/videos/" + v.VideoID } controls preload="metadata"></video>
+		} else if v.Failure != "" {
+			<cds-inline-notification kind="error" hide-close-button low-contrast title="Not generated" subtitle={ v.Failure }></cds-inline-notification>
+		} else {
+			<cds-inline-loading status="active">{ runningLabel(v.RunpodStatus) }</cds-inline-loading>
+		}
+	</div>
+}
+
+// videoActions selects the video for step 4, and holds the menu that reuses
+// its settings or deletes it.
+templ videoActions(p project.Project, v studio.Video, selected string) {
+	<div id={ tileID(v, "actions") } class="video-tile-actions">
+		// Choosing the video is the tile's main action, so it stays visible;
+		// reusing its settings and Delete sit in the overflow menu.
+		if v.VideoID == selected {
+			<cds-tag type="green" size="sm">Selected for the sprite sheet</cds-tag>
+		} else if v.Done {
+			<cds-button kind="ghost" size="sm" data-on:click={ "@post('" + Path(p.ProjectID) + "/" + v.VideoID + "/select')" }>Use for the sprite sheet</cds-button>
+		}
+		<cds-overflow-menu class="video-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
+			@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
+			<cds-menu>
+				<cds-menu-item label="Reuse prompt" data-on:click={ reuse(v, false) }></cds-menu-item>
+				<cds-menu-item label="Reuse prompt and seed" data-on:click={ reuse(v, true) }></cds-menu-item>
+				<cds-menu-item label="Delete" data-on:click={ "@delete('" + Path(p.ProjectID) + "/" + v.VideoID + "')" }>
+					@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
+				</cds-menu-item>
+			</cds-menu>
+		</cds-overflow-menu>
+	</div>
+}
+
+// listMessage replaces the list with why it cannot be shown.
+templ listMessage(text string) {
+	<section id="project-videos" class="project-videos">
+		<cds-inline-notification kind="error" hide-close-button title="Could not show the videos" subtitle={ text }></cds-inline-notification>
+	</section>
+}
+
+// tileID is the id of v's tile part named part, unique on the page, since
+// a tab finds its panel by id.
+func tileID(v studio.Video, part string) string {
+	return "video-" + v.VideoID + "-" + part
+}
+
+// runningLabel is what a running video shows for Runpod's state.
+func runningLabel(status string) string {
+	if status == "IN_PROGRESS" {
+		return "Generating…"
+	}
+	return "Waiting in Runpod's queue…"
+}
+
+// property is one row of a video's Properties tab.
+type property struct {
+	label, value string
+}
+
+// properties are what the video was generated with, for its Properties tab;
+// the cost is left out.
+func properties(v studio.Video) []property {
+	return []property{
+		{"Model", studio.Model.Name},
+		{"Length", strconv.Itoa(v.Duration) + " s"},
+		{"Resolution", v.Resolution},
+		{"Seed", strconv.FormatInt(v.Seed, 10)},
+	}
+}
+
+// reuse is the Datastar expression that copies v's prompts and resolution
+// into the form, and its seed too when withSeed is true, so the next video
+// varies the prompt while keeping a similar motion (S3.6).
+func reuse(v studio.Video, withSeed bool) string {
+	seed := ""
+	if withSeed {
+		seed = strconv.FormatInt(v.Seed, 10)
+	}
+	return "document.getElementById('video-prompt').value = " + jsString(v.Prompt) +
+		"; document.getElementById('video-negative').value = " + jsString(v.NegativePrompt) +
+		"; document.getElementById('video-resolution').value = " + jsString(v.Resolution) +
+		"; $resolution = " + jsString(v.Resolution) +
+		"; document.getElementById('video-seed').value = " + jsString(seed) +
+		"; document.getElementById('video-prompt').focus()"
+}

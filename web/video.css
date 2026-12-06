@@ -1,0 +1,157 @@
+/* Step 3 page styles (/projects/{id}/videos): the form that generates a video, and the project's videos. */
+
+.video-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.video-source {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.video-source img {
+  inline-size: 12rem;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--cds-layer-02);
+}
+
+.video-estimate {
+  margin: 0;
+}
+
+.video-form-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.project-videos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-block-start: 2rem;
+}
+
+/* A tile is at least 24rem wide: its four tabs need 324px plus the tile's padding, and narrower they would scroll out of view. */
+.video-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Second layer, on the Gray 10 content area: White. */
+.video-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--cds-layer-02);
+}
+
+.video-tile p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The tab strip reaches into the tile's padding by a tab's own inner padding, so the first label lines up with the
+   content below it, as Carbon asks of line tabs inside a component. */
+.video-tile-tabs {
+  inline-size: calc(100% + 2rem);
+  margin-inline: -1rem;
+}
+
+/* One panel shows at a time, under the tabs, in one 4:3 frame, so switching tabs moves nothing; a long prompt scrolls inside it. */
+.video-tile-panel {
+  aspect-ratio: 4 / 3;
+  margin-block-start: 0.5rem;
+  overflow-y: auto;
+}
+
+.video-tile-panel[hidden] {
+  display: none;
+}
+
+/* Carbon's focus outline, just outside the frame, in the tile's padding, so it does not touch the text. */
+.video-tile-panel:focus-visible {
+  outline: 2px solid var(--cds-focus);
+  outline-offset: 2px;
+}
+
+.video-tile-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A prompt with Carbon's copy button pinned to its top-right corner; the end padding is the
+   small button's width, so the text wraps before reaching it and the button never covers it. */
+.video-tile-copyable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-inline-end: 2rem;
+  padding-block-end: 1rem;
+}
+
+.video-tile-copy {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+/* One video's properties as label–value pairs in two columns: a secondary label above its value, without a table's rows. */
+.video-tile-properties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.video-tile-properties dt {
+  color: var(--cds-text-secondary);
+}
+
+.video-tile-properties dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The video, the image, progress and failures fill the frame. */
+.video-tile-media,
+.video-tile video,
+.video-tile-source {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  background: var(--cds-layer-03);
+}
+
+.video-tile-media:not(:has(video)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Carbon's inline loading spans its container; sized to its label, it sits in the frame's center. */
+.video-tile-media > cds-inline-loading {
+  inline-size: auto;
+}
+
+/* The tag or button on the left, the menu always on the right. */
+.video-tile-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+}
+
+.video-tile-menu {
+  margin-inline-start: auto;
+}
