@@ -2,6 +2,7 @@ package studio
 
 import (
 	"bytes"
+	"log/slog"
 	"testing"
 
 	"github.com/ryotaro612/petshop/project/video/videotest"
@@ -16,11 +17,26 @@ func TestWorkerCollectsVideo(t *testing.T) {
 	f.worker.Poll(t.Context())
 
 	data, err := f.store.Data(t.Context(), id)
-	if err != nil || !bytes.Equal(data, videotest.MP4) {
-		t.Errorf("Data(%s) after the job completed = %d bytes, %v; want Runpod's video", id, len(data), err)
+	if err != nil || !bytes.Equal(data, silentMP4) {
+		t.Errorf("Data(%s) after the job completed = %d bytes, %v; want Runpod's video without its sound, as ffmpeg wrote it", id, len(data), err)
 	}
 	if v, _ := f.store.Get(t.Context(), f.projectID, id); !v.Done || v.Running() || v.CostMicroUSD != 300000 {
 		t.Errorf("Get(%s) after the job completed = %+v, want done, costing 300000 µUSD", id, v)
+	}
+}
+
+func TestWorkerKeepsVideoWhenSoundCannotBeRemoved(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	id := f.generated(t)
+	f.runpod.Complete(0.3)
+	sut := NewWorker(f.db, slog.New(slog.DiscardHandler), f.runpod.Client(), f.lender, "/nonexistent/ffmpeg")
+
+	sut.Poll(t.Context())
+
+	data, err := f.store.Data(t.Context(), id)
+	if err != nil || !bytes.Equal(data, videotest.MP4) {
+		t.Errorf("Data(%s) after ffmpeg failed = %d bytes, %v; want Runpod's video as it came", id, len(data), err)
 	}
 }
 

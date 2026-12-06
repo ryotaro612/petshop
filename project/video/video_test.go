@@ -50,7 +50,7 @@ func newApp(t *testing.T) app {
 	mux.Handle("POST /projects/{id}/videos/{video}/select", step.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/videos/{video}", step.NewDeleteHandler())
 	mux.Handle("GET /videos/{video}", NewVideoHandler(videos))
-	return app{sut: mux, db: db, projectID: p.ProjectID, runpod: fake, lender: lender, worker: studio.NewWorker(db, logger, client, lender)}
+	return app{sut: mux, db: db, projectID: p.ProjectID, runpod: fake, lender: lender, worker: studio.NewWorker(db, logger, client, lender, videotest.FFmpeg(t, videotest.MP4))}
 }
 
 // selectImage saves data as an image of the project and selects it, as step

@@ -19,13 +19,16 @@ type Worker struct {
 	videos Store
 	runpod runpod.Client
 	lender Lender
+	// ffmpeg is the ffmpeg command, which takes the sound out of a video.
+	ffmpeg string
 	logger *slog.Logger
 }
 
 // NewWorker returns a Worker that polls Runpod through client for the videos
-// in db, and removes the images lender lent.
-func NewWorker(db *sqlx.DB, logger *slog.Logger, client runpod.Client, lender Lender) Worker {
-	return Worker{videos: NewStore(db, logger), runpod: client, lender: lender, logger: logger}
+// in db, takes their sound out with the ffmpeg command, and removes the
+// images lender lent.
+func NewWorker(db *sqlx.DB, logger *slog.Logger, client runpod.Client, lender Lender, ffmpeg string) Worker {
+	return Worker{videos: NewStore(db, logger), runpod: client, lender: lender, ffmpeg: ffmpeg, logger: logger}
 }
 
 // Run polls every interval until ctx is canceled.
@@ -71,8 +74,9 @@ func (w Worker) removeRead(ctx context.Context) {
 	}
 }
 
-// check polls one job. A failure to reach Runpod or to download is logged
-// and retried on the next poll.
+// check polls one job, storing a finished video without its sound. A
+// failure to reach Runpod or to download is logged and retried on the next
+// poll.
 func (w Worker) check(ctx context.Context, j job) {
 	got, err := w.runpod.Status(ctx, j.Model, j.JobID)
 	var status runpod.StatusError
@@ -97,6 +101,12 @@ func (w Worker) check(ctx context.Context, j job) {
 	if err != nil {
 		w.logger.WarnContext(ctx, "download video", "video", j.VideoID, "err", err)
 		return
+	}
+	// A paid video is kept even when its sound cannot be taken out.
+	if silent, err := silence(ctx, w.ffmpeg, data); err != nil {
+		w.logger.WarnContext(ctx, "silence video; stored with its sound", "video", j.VideoID, "err", err)
+	} else {
+		data = silent
 	}
 	w.videos.complete(ctx, j.VideoID, got, data)
 }

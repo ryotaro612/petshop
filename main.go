@@ -71,7 +71,7 @@ func main() {
 	}
 	// Step 3's videos are collected in the background until the shutdown
 	// starts; the next start resumes the jobs still running.
-	go studio.NewWorker(db, logger, client, lender).Run(signaled, videoPollInterval)
+	go studio.NewWorker(db, logger, client, lender, c.FFmpegPath).Run(signaled, videoPollInterval)
 	// Step 4's frames are cut out in the background too, one video at a time.
 	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath, Rembg: c.RembgPath}).Run(signaled, framePollInterval)
 	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath)}

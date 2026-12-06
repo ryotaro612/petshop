@@ -43,10 +43,13 @@ func newFixture(t *testing.T) fixture {
 	lender := videotest.NewLender("https://r2.example")
 	store := NewStore(db, logger)
 	return fixture{
-		store: store, generator: NewGenerator(store, fake.Client(), lender), worker: NewWorker(db, logger, fake.Client(), lender),
+		store: store, generator: NewGenerator(store, fake.Client(), lender), worker: NewWorker(db, logger, fake.Client(), lender, videotest.FFmpeg(t, silentMP4)),
 		runpod: fake, lender: lender, db: db, projectID: p.ProjectID, imageID: imageID,
 	}
 }
+
+// silentMP4 is what the fixture's ffmpeg writes for every video.
+var silentMP4 = append(append([]byte{}, videotest.MP4...), "silent"...)
 
 // request is a valid request: a prompt at 720p with seed 42.
 var request = Request{Prompt: "She waves", NegativePrompt: "blur", Resolution: "720p", Duration: Duration, Seed: 42}

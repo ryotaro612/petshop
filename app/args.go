@@ -15,7 +15,8 @@ type Config struct {
 	DBPath   string
 	// RembgPath is the rembg command used to remove backgrounds.
 	RembgPath string
-	// FFmpegPath is the ffmpeg command used to take frames out of videos, and
+	// FFmpegPath is the ffmpeg command used to take the sound and the frames
+	// out of videos, and
 	// FFprobePath the ffprobe command that comes with it, which reads a
 	// video's frame rate and size.
 	FFmpegPath  string
@@ -52,7 +53,7 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.IntVar(&c.Port, "port", 8790, "port to listen on at 127.0.0.1")
 	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
-	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, or its name on the PATH")
+	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, which removes a video's sound and takes its frames out, or its name on the PATH")
 	flags.StringVar(&c.FFprobePath, "ffprobe", "ffprobe", "path to the ffprobe command, which comes with ffmpeg, or its name on the PATH")
 	flags.StringVar(&c.R2Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required unless -fake-runpod)")
 	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video; the balance and R2 are faked too, so no secret is needed (make dev passes one)")
