@@ -121,7 +121,11 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 	}
 	// One rembg process for the folder loads the model once; -dc removes the
 	// background color fringe from soft edges (S4.3).
-	cmd := exec.CommandContext(ctx, e.tools.Rembg, "p", "-dc", in, out)
+	// rembg stops with this function, however it returns, so a failure
+	// while storing does not leave it running on every core.
+	run, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd := exec.CommandContext(run, e.tools.Rembg, "p", "-dc", in, out)
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	if err := cmd.Start(); err != nil {
@@ -140,6 +144,8 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 			return e.store(ctx, videoID, out, false)
 		case <-ticker.C:
 			if err := e.store(ctx, videoID, out, true); err != nil {
+				stop()
+				<-exited
 				return err
 			}
 		}
@@ -173,8 +179,9 @@ func (e Extractor) probe(ctx context.Context, file string) (fps float64, size im
 }
 
 // store keeps the cut-out frames rembg has written to dir and removes their
-// files. While rembg runs, it leaves the newest file, which rembg may still
-// be writing.
+// files. While rembg runs, a file may be half-written: it leaves the newest
+// file, and any file that does not decode yet, for a later pass. Once rembg
+// has exited, a file that does not decode is an error.
 func (e Extractor) store(ctx context.Context, videoID, dir string, running bool) error {
 	names, err := pngs(dir)
 	if err != nil {
@@ -190,6 +197,9 @@ func (e Extractor) store(ctx context.Context, videoID, dir string, running bool)
 			return err
 		}
 		box, err := opaque(data)
+		if err != nil && running {
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("rembg wrote a frame that is not a PNG: %w", err)
 		}

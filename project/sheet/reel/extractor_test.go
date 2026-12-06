@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -109,5 +110,28 @@ func TestExtractorRetries(t *testing.T) {
 
 	if got, _ := f.store.Progress(t.Context(), videoID); !got.Done() || got.Failed {
 		t.Errorf("Progress after Retry and a working rembg = %+v, want all frames cut out and no failure", got)
+	}
+}
+
+func TestExtractorWaitsForHalfWrittenFrames(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	if err := f.store.Request(t.Context(), videoID); err != nil {
+		t.Fatal(err)
+	}
+	// rembg writes the start of frame 1 and all of frame 2, pauses past the
+	// extractor's next look at the folder, then writes every frame in full.
+	tools := f.tools
+	slow := filepath.Join(t.TempDir(), "rembg")
+	script := "#!/bin/bash\nhead -c 20 \"$3/00001.png\" > \"$4/00001.png\"; cp \"$3/00002.png\" \"$4/\"; cp \"$3/00003.png\" \"$4/\"; sleep 2.5; cp \"$3\"/*.png \"$4\"/\n"
+	if err := os.WriteFile(slow, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tools.Rembg = slow
+
+	f.extractor(tools).Poll(t.Context())
+
+	if got, _ := f.store.Progress(t.Context(), videoID); !got.Done() || got.Failed {
+		t.Errorf("Progress after rembg wrote a frame in two steps = %+v, want every frame cut out and no failure", got)
 	}
 }
