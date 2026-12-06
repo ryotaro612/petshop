@@ -60,6 +60,14 @@
   background: var(--cds-layer-03);
 }
 
+/* The selected video's still or the selected image fills the square, uncropped. */
+.project-tile-preview video,
+.project-tile-preview img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
 .project-tile-name {
   margin: 0.75rem 0 0.25rem;
   overflow-wrap: anywhere;

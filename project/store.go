@@ -22,6 +22,11 @@ type Project struct {
 	// 3 needs; Get derives it from selected_images, and the list leaves it
 	// false, since tiles do not show steps.
 	ImageSelected bool `db:"image_selected"`
+	// PreviewVideoID and PreviewImageID are the video selected in step 3 and
+	// the image selected in step 2, empty when there is none; the list reads
+	// them for the tile's preview, and Get leaves them empty.
+	PreviewVideoID string `db:"preview_video_id"`
+	PreviewImageID string `db:"preview_image_id"`
 }
 
 // Store reads and writes the projects table, so the handlers deal only with
@@ -50,9 +55,12 @@ func (s Store) list(ctx context.Context, q Query) ([]Project, error) {
 	var projects []Project
 	// A substring filter on short names; FTS5 would not match inside Japanese words.
 	err := s.db.SelectContext(ctx, &projects,
-		`SELECT project_id, name, updated_at FROM projects
-		WHERE name LIKE '%' || ? || '%' ESCAPE '\'
-		ORDER BY updated_at DESC, project_id DESC`, q.escapeLike())
+		`SELECT p.project_id, p.name, p.updated_at,
+			COALESCE((SELECT v.video_id FROM selected_videos v WHERE v.project_id = p.project_id), '') AS preview_video_id,
+			COALESCE((SELECT i.image_id FROM selected_images i WHERE i.project_id = p.project_id), '') AS preview_image_id
+		FROM projects p
+		WHERE p.name LIKE '%' || ? || '%' ESCAPE '\'
+		ORDER BY p.updated_at DESC, p.project_id DESC`, q.escapeLike())
 	return projects, s.logged(ctx, "list projects", err)
 }
 

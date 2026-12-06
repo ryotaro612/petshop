@@ -53,3 +53,52 @@ func TestProjectListPage(t *testing.T) {
 		t.Errorf("GET / shows a loading state, want the tiles at once:\n%s", body)
 	}
 }
+
+func TestProjectTilePreview(t *testing.T) {
+	t.Parallel()
+	const (
+		imageID = "0193a7c0-0000-7000-8000-0000000000a1"
+		videoID = "0193a7c0-0000-7000-8000-0000000000b1"
+	)
+	// Each case adds to the one before: a saved image, its selection, then a
+	// selected video.
+	steps := []string{
+		"INSERT INTO images (image_id, project_id, name, data) VALUES ('" + imageID + "', $1, 'alice.png', x'00')",
+		"INSERT INTO selected_images (project_id, image_id) VALUES ($1, '" + imageID + "')",
+		"INSERT INTO video_jobs (video_job_id, project_id, image_id, model) VALUES ('" + videoID + "', $1, '" + imageID + "', 'wan-2-5')",
+		"INSERT INTO finished_video_jobs (video_job_id, succeeded) VALUES ('" + videoID + "', 1)",
+		"INSERT INTO videos (video_id, data) VALUES ('" + videoID + "', x'00')",
+		"INSERT INTO selected_videos (project_id, video_id) VALUES ($1, '" + videoID + "')",
+	}
+	tests := []struct {
+		name  string
+		setup []string
+		want  string
+	}{
+		{name: "nothing selected", setup: steps[:1], want: "No image yet"},
+		{name: "a selected image", setup: steps[:2], want: `<img src="/images/` + imageID + `"`},
+		{name: "a selected video too", setup: steps, want: `<video src="/videos/` + videoID + `#t=0.1"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			db := dbtest.Open(t)
+			id := create(t, db, "Alice idle")
+			for _, q := range tt.setup {
+				args := []any{}
+				if strings.Contains(q, "$1") {
+					args = append(args, id)
+				}
+				if _, err := db.Exec(q, args...); err != nil {
+					t.Fatalf("%s: %v", q, err)
+				}
+			}
+
+			body := serve(t, db, http.MethodGet, "/", "").Body.String()
+
+			if !strings.Contains(body, tt.want) {
+				t.Errorf("GET / with %s: the tile's preview is missing %q:\n%s", tt.name, tt.want, body)
+			}
+		})
+	}
+}

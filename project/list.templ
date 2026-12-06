@@ -47,7 +47,7 @@ templ projectTilesMessage(text string) {
 // actions only in base tiles, and it holds two, opening the project and its
 // overflow menu. Delete sits in the menu as a danger item, so the grid does
 // not repeat a destructive button on every tile. The preview shows the
-// furthest step's newest artifact once steps 2 to 4 exist.
+// project's selected video, or else its selected image.
 templ projectTile(p Project) {
 	<article id={ projectTileID(p.ProjectID) } class="project-tile">
 		<a
@@ -55,7 +55,19 @@ templ projectTile(p Project) {
 			href={ templ.URL(NamePath(p.ProjectID)) }
 			data-on:click__prevent={ layout.Navigate(NamePath(p.ProjectID)) }
 		>
-			<div class="project-tile-preview">No image yet</div>
+			<div class="project-tile-preview">
+				// The furthest artifact the project has chosen: its selected video,
+				// or else its selected image. Both are decorative beside the name.
+				if p.PreviewVideoID != "" {
+					// #t asks for a frame just after the start, so the still shows
+					// without playing; the tile is a link, so it has no controls.
+					<video src={ "/videos/" + p.PreviewVideoID + "#t=0.1" } muted playsinline preload="metadata" aria-hidden="true"></video>
+				} else if p.PreviewImageID != "" {
+					<img src={ "/images/" + p.PreviewImageID } alt=""/>
+				} else {
+					No image yet
+				}
+			</div>
 			<h2 class="project-tile-name cds--type-heading-compact-01">{ p.Name }</h2>
 			<p class="project-tile-updated cds--type-label-01">Updated { p.updated() }</p>
 		</a>
