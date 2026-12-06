@@ -648,3 +648,43 @@ func TestVideoStep(t *testing.T) {
 		t.Errorf("Generate sent %+v, %v; want the prompt at 1080p with seed 42", in, ok)
 	}
 }
+
+// TestGenerateKeepsOtherVideos covers a change to the list leaving the other
+// tiles alone: Carbon keeps a tile's chosen tab in the browser, so replacing
+// a tile would hide its video.
+func TestGenerateKeepsOtherVideos(t *testing.T) {
+	t.Parallel()
+	page := selectedImage(t, uniqueName(t, "e2e videos"))
+	if err := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next: Video"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	// The form's field, since a tile's Prompt panel is labeled "Prompt" too.
+	field := page.Locator("form").GetByLabel("Prompt", playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)})
+	generate := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Generate"})
+	suffix := uuid.NewV4().String()[:8]
+	first := page.Locator(".video-tile").Filter(playwright.LocatorFilterOptions{HasText: "She waves " + suffix})
+	second := page.Locator(".video-tile").Filter(playwright.LocatorFilterOptions{HasText: "She bows " + suffix})
+	if err := field.Fill("She waves " + suffix); err != nil {
+		t.Fatal(err)
+	}
+	if err := generate.Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Locator("cds-tab", playwright.LocatorLocatorOptions{HasText: "Prompt"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := field.Fill("She bows " + suffix); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := generate.Click(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := expect.Locator(second.Locator("[id$='-panel-video']")).ToBeVisible(); err != nil {
+		t.Errorf("the new video's tile: %v", err)
+	}
+	if err := expect.Locator(first.Locator("[id$='-panel-prompt']")).ToBeVisible(); err != nil {
+		t.Errorf("the earlier tile's chosen tab after Generate: %v", err)
+	}
+}

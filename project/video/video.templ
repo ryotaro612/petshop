@@ -25,15 +25,19 @@ templ body(p project.Project, imageID string, g studio.Listing) {
 templ videoList(p project.Project, g studio.Listing) {
 	<section id="project-videos" class="project-videos">
 		<h2 class="cds--type-heading-03">Videos</h2>
-		if len(g.Videos) == 0 {
-			<p>No videos yet. Write a prompt, then generate one.</p>
-		}
-		<ul class="video-tiles">
+		@noVideos(len(g.Videos) == 0)
+		<ul id="video-tiles" class="video-tiles">
 			for _, v := range g.Videos {
 				@videoTile(p, v, g.Selected)
 			}
 		</ul>
 	</section>
+}
+
+// noVideos says that the list is empty; it stays in the page, hidden, so a
+// change to the list patches it alone.
+templ noVideos(none bool) {
+	<p id="no-videos" hidden?={ !none }>No videos yet. Write a prompt, then generate one.</p>
 }
 
 // videoTile is one video with what made it. Carbon's line tabs, which its

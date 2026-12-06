@@ -50,7 +50,7 @@ func (s Step) NewGenerateHandler() http.Handler {
 			return
 		}
 		sse.PatchElementTempl(formNotice(notice{}))
-		s.patchList(sse, r, p)
+		s.patchNewest(sse, r, p)
 	})
 }
 

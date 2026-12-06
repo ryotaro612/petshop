@@ -84,23 +84,33 @@ func (s Step) NewTileHandler() http.Handler {
 	})
 }
 
-// NewSelectHandler selects the video named by {video} as step 4's input.
+// NewSelectHandler selects the video named by {video} as step 4's input, and
+// shows every tile's actions again, since the selection moved.
 func (s Step) NewSelectHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
 		return s.videos.Choose(r.Context(), p.ProjectID, r.PathValue("video"))
+	}, func(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project, g studio.Listing) {
+		for _, v := range g.Videos {
+			sse.PatchElementTempl(videoActions(p, v, g.Selected))
+		}
 	})
 }
 
-// NewDeleteHandler deletes the video named by {video}.
+// NewDeleteHandler deletes the video named by {video} and removes its tile.
 func (s Step) NewDeleteHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
 		return s.videos.Delete(r.Context(), p.ProjectID, r.PathValue("video"))
+	}, func(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project, g studio.Listing) {
+		sse.RemoveElementByID("video-" + r.PathValue("video"))
+		sse.PatchElementTempl(noVideos(len(g.Videos) == 0))
 	})
 }
 
-// listChange runs change on the project and shows the updated list, with a
-// message in the list when change failed.
-func (s Step) listChange(change func(*http.Request, project.Project) error) http.Handler {
+// listChange runs change on the project and then patch with the list as it
+// is now, with a message in the list when either failed. patch replaces only
+// what changed: replacing a tile would reset its tabs, which Carbon keeps in
+// the browser, and hide the video.
+func (s Step) listChange(change func(*http.Request, project.Project) error, patch func(*datastar.ServerSentEventGenerator, *http.Request, project.Project, studio.Listing)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := project.Load(w, r, s.projects)
 		if !ok {
@@ -111,7 +121,12 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 			sse.PatchElementTempl(listMessage("Could not change the videos. Reload the page, then try again."))
 			return
 		}
-		s.patchList(sse, r, p)
+		g, err := s.videos.List(r.Context(), p.ProjectID)
+		if err != nil {
+			sse.PatchElementTempl(listMessage("Could not load the videos. Reload the page."))
+			return
+		}
+		patch(sse, r, p, g)
 		s.patchSteps(sse, r, p)
 	})
 }
@@ -128,12 +143,14 @@ func (s Step) patchSteps(sse *datastar.ServerSentEventGenerator, r *http.Request
 	sse.PatchElementTempl(project.StepNav(p, 3))
 }
 
-// patchList shows the project's videos.
-func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
+// patchNewest puts the project's newest video, the one just requested, at
+// the top of the list, leaving the other tiles and their tabs as they are.
+func (s Step) patchNewest(sse *datastar.ServerSentEventGenerator, r *http.Request, p project.Project) {
 	g, err := s.videos.List(r.Context(), p.ProjectID)
-	if err != nil {
+	if err != nil || len(g.Videos) == 0 {
 		sse.PatchElementTempl(listMessage("Could not load the videos. Reload the page."))
 		return
 	}
-	sse.PatchElementTempl(videoList(p, g))
+	sse.PatchElementTempl(videoTile(p, g.Videos[0], g.Selected), datastar.WithSelectorID("video-tiles"), datastar.WithModePrepend())
+	sse.PatchElementTempl(noVideos(false))
 }
