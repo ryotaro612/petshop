@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// secrets are the environment variables op run sets from .env.
+// secrets are the environment variables production needs.
 var secrets = map[string]string{
 	"RUNPOD_API_KEY":       "test-key",
 	"R2_ACCOUNT_ID":        "test-account",

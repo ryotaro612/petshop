@@ -51,7 +51,7 @@ func TestBalanceHandler(t *testing.T) {
 			return fakeRunpod(t, http.StatusOK, `{"balanceAmount": 42.18, "billingMode": "PREPAID"}`)
 		}, want: []string{`id="balance"`, "$42.18"}},
 		{name: "401: the key was not accepted", client: refusal(http.StatusUnauthorized),
-			want: []string{`kind="error"`, "Balance unavailable", "did not accept the API key", "1Password"}},
+			want: []string{`kind="error"`, "Balance unavailable", "did not accept the API key", "RUNPOD_API_KEY"}},
 		{name: "403: the key cannot read billing", client: refusal(http.StatusForbidden),
 			want: []string{`kind="error"`, "Balance unavailable", "billing:read"}},
 		{name: "429: too many requests", client: refusal(http.StatusTooManyRequests),

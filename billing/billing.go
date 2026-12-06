@@ -48,7 +48,7 @@ func unavailableReason(err error) string {
 	if status, ok := errors.AsType[runpod.StatusError](err); ok {
 		switch {
 		case status.Code == http.StatusUnauthorized:
-			return "Runpod did not accept the API key. Check the RunPod item in 1Password, then restart the app."
+			return "Runpod did not accept the API key. Check RUNPOD_API_KEY, then restart the app."
 		case status.Code == http.StatusForbidden:
 			return "The API key is not allowed to read billing. Give it the billing:read permission on Runpod, then reload the page."
 		case status.Code == http.StatusTooManyRequests:

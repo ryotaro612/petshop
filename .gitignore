@@ -27,8 +27,9 @@ web/node_modules/
 *~
 .DS_Store
 
-# local notes
+# local notes and the personal production launcher
 README.local.md
+run.local.sh
 
 # local helper scripts and prompts, not part of the app
 scripts/

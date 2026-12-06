@@ -37,8 +37,8 @@ dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (por
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
-run: build $(rembg_model) ## start bin/petshop with the secrets that .env references in 1Password (op run); video requests are billed
-	op run --env-file .env -- ./bin/petshop -r2-bucket "$(R2_BUCKET)" $(ARGS)
+run: build $(rembg_model) ## start bin/petshop against the real Runpod and R2, with the secrets in the environment (see README.md); video requests are billed
+	./bin/petshop -r2-bucket "$(R2_BUCKET)" $(ARGS)
 
 test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)
 	go tool playwright install chromium

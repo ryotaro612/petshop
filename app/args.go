@@ -20,8 +20,8 @@ type Config struct {
 	// video's frame rate and size.
 	FFmpegPath  string
 	FFprobePath string
-	// RunpodAPIKey comes from RUNPOD_API_KEY, which op run sets from the
-	// 1Password reference in .env; never from a flag, which would show it in
+	// RunpodAPIKey comes from RUNPOD_API_KEY, which the caller sets in the
+	// environment (see README.md); never from a flag, which would show it in
 	// ps. It is not read with FakeRunpod.
 	RunpodAPIKey string
 	// FakeRunpod is the MP4 a fake Runpod returns for every video. With it,
@@ -31,7 +31,7 @@ type Config struct {
 	// R2Bucket is the Cloudflare R2 bucket step 3 lends images to Runpod from.
 	R2Bucket string
 	// R2 holds the R2 account and API token, from R2_ACCOUNT_ID,
-	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, which op run sets like the
+	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, which the caller sets like the
 	// Runpod key.
 	R2 R2Credentials
 }
@@ -92,13 +92,13 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	}
 	c.RunpodAPIKey = getenv("RUNPOD_API_KEY")
 	if c.RunpodAPIKey == "" {
-		err := errors.New("RUNPOD_API_KEY is not set; start the app with make run, which reads it from 1Password, or with make dev, which needs no key")
+		err := errors.New("RUNPOD_API_KEY is not set; set it in the environment before make run, or use make dev, which needs no key")
 		fmt.Fprintln(output, err)
 		return Config{}, err
 	}
 	c.R2 = R2Credentials{AccountID: getenv("R2_ACCOUNT_ID"), KeyID: getenv("R2_ACCESS_KEY_ID"), Secret: getenv("R2_SECRET_ACCESS_KEY")}
 	if c.R2.AccountID == "" || c.R2.KeyID == "" || c.R2.Secret == "" {
-		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; start the app with make run, which reads them from 1Password, or with make dev, which needs none")
+		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; set them in the environment before make run, or use make dev, which needs none")
 		fmt.Fprintln(output, err)
 		return Config{}, err
 	}
