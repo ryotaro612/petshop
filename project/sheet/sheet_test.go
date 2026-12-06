@@ -216,6 +216,40 @@ func TestLayout(t *testing.T) {
 	}
 }
 
+func TestLayoutMirrored(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.cutOut(t, 4)
+	// {"first":1,"last":4,"mirrored":true}
+	target := Path(a.projectID) + `/layout?datastar=%7B%22first%22%3A1%2C%22last%22%3A4%2C%22mirrored%22%3Atrue%7D`
+
+	body := a.do(t, http.MethodGet, target).Body.String()
+
+	for _, want := range []string{"6 (1 to 4, forward then backward)", "3 columns × 2 rows", "24 × 12 px"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET %s: body is missing %q:\n%s", target, want, body)
+		}
+	}
+}
+
+func TestDownloadMirrored(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.cutOut(t, 4)
+	target := Path(a.projectID) + ".png?first=1&last=4&mirrored=true"
+
+	rec := a.do(t, http.MethodGet, target)
+
+	sheet, err := png.Decode(rec.Body)
+	if err != nil {
+		t.Fatalf("GET %s = %d, not a PNG: %v", target, rec.Code, err)
+	}
+	// Frames 1 to 4 and then 3 and 2: six 8x6 cells in three columns.
+	if got := sheet.Bounds().Size(); got != image.Pt(24, 12) {
+		t.Errorf("GET %s is %v, want 24x12", target, got)
+	}
+}
+
 func TestDownload(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)

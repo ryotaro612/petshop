@@ -59,7 +59,7 @@ func (s Step) load(r *http.Request, p project.Project) (work, error) {
 		return work{}, err
 	}
 	if w.progress.Done() {
-		if w.sheet, err = s.frames.Layout(r.Context(), videoID, 0, w.progress.FrameCount-1); err != nil {
+		if w.sheet, err = s.frames.Layout(r.Context(), videoID, 0, w.progress.FrameCount-1, false); err != nil {
 			return work{}, err
 		}
 	}
@@ -128,10 +128,12 @@ func (s Step) NewRetryHandler() http.Handler {
 type frameRange struct {
 	First int `json:"first"`
 	Last  int `json:"last"`
+	// Mirrored is the "Play forward, then backward" checkbox.
+	Mirrored bool `json:"mirrored"`
 }
 
 // NewLayoutHandler shows the numbers of the sheet of the frames in the
-// $first to $last signals (S4.7).
+// $first to $last signals, mirrored when $mirrored is set (S4.7).
 func (s Step) NewLayoutHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var chosen frameRange
@@ -146,7 +148,7 @@ func (s Step) NewLayoutHandler() http.Handler {
 		videoID, err := s.frames.SelectedVideo(r.Context(), p.ProjectID)
 		var sheet reel.Layout
 		if err == nil {
-			sheet, err = s.frames.Layout(r.Context(), videoID, chosen.First-1, chosen.Last-1)
+			sheet, err = s.frames.Layout(r.Context(), videoID, chosen.First-1, chosen.Last-1, chosen.Mirrored)
 		}
 		switch {
 		case errors.Is(err, reel.ErrNotFound), errors.Is(err, reel.ErrRange):
@@ -160,8 +162,9 @@ func (s Step) NewLayoutHandler() http.Handler {
 }
 
 // NewDownloadHandler builds the sprite sheet of the frames from the first to
-// the last query value, counted from 1, and sends it as a PNG file named
-// after the project (S4.8). Sheets are not stored.
+// the last query value, counted from 1, forward and then backward when
+// mirrored is "true", and sends it as a PNG file named after the project
+// (S4.8). Sheets are not stored.
 func (s Step) NewDownloadHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := project.Load(w, r, s.projects)
@@ -177,7 +180,7 @@ func (s Step) NewDownloadHandler() http.Handler {
 		videoID, err := s.frames.SelectedVideo(r.Context(), p.ProjectID)
 		var data []byte
 		if err == nil {
-			data, err = s.frames.Sheet(r.Context(), videoID, first-1, last-1)
+			data, err = s.frames.Sheet(r.Context(), videoID, first-1, last-1, r.URL.Query().Get("mirrored") == "true")
 		}
 		switch {
 		case errors.Is(err, reel.ErrNotFound), errors.Is(err, reel.ErrRange):

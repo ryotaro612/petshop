@@ -48,14 +48,17 @@ templ workSection(p project.Project, w work) {
 }
 
 // editor chooses a range of the cut-out frames and previews it. The range
-// lives in the $first and $last signals, counted from 1, so the loop follows
-// the slider at once in the browser; the sheet's numbers are asked for once
-// the slider rests.
+// lives in the $first and $last signals, counted from 1, and $mirrored says
+// whether it plays forward and then backward, so the loop follows the slider
+// and the checkbox at once in the browser; the sheet's numbers are asked for
+// once the slider rests. $_tick, which stays in the browser, is the loop's
+// position in the cells the sheet will have: it counts up to the last frame
+// and, when mirrored, on through the frames between the ends, backward.
 templ editor(p project.Project, w work) {
 	<div
 		class="sheet-editor"
-		data-signals={ fmt.Sprintf("{first: 1, last: %d, frame: 1}", w.progress.FrameCount) }
-		{ templ.Attributes{"data-on-interval__duration." + strconv.Itoa(frameMillis(w.progress)) + "ms": "$frame = ($frame >= $last || $frame < $first) ? $first : $frame + 1"}... }
+		data-signals={ fmt.Sprintf("{first: 1, last: %d, mirrored: false, frame: 1, _tick: 0}", w.progress.FrameCount) }
+		{ templ.Attributes{"data-on-interval__duration." + strconv.Itoa(frameMillis(w.progress)) + "ms": loopStep}... }
 	>
 		// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 		<cds-tile class="input-panel sheet-range-panel">
@@ -78,11 +81,17 @@ templ editor(p project.Project, w work) {
 				<cds-slider-input aria-label="First frame" type="number"></cds-slider-input>
 				<cds-slider-input aria-label="Last frame" type="number"></cds-slider-input>
 			</cds-slider>
+			// A player that plays a sheet's cells in order loops without a jump
+			// when the sheet holds the range forward and then backward.
+			<cds-checkbox
+				id="sheet-mirrored"
+				data-on:cds-checkbox-changed={ "$mirrored = el.checked; @get('" + Path(p.ProjectID) + "/layout')" }
+			>Play forward, then backward</cds-checkbox>
 			// The loop is the result and the only preview (S4.5): whether the
 			// last frame flows into the first shows as it repeats. It keeps the
 			// video's shape, which the stylesheet reads from the two numbers.
 			<figure class="sheet-figure" style={ fmt.Sprintf("--frame-width: %d; --frame-height: %d", w.progress.Width, w.progress.Height) }>
-				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ' (' + ($last - $first + 1) + ' frames)'">Loop</figcaption>
+				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ($mirrored ? ', forward then backward' : '')">Loop</figcaption>
 				<img class="sheet-frame" alt="The chosen frames, repeating" { framePath(w.videoID, "$frame")... }/>
 			</figure>
 			@sheetNumbers(w.sheet)
@@ -91,7 +100,7 @@ templ editor(p project.Project, w work) {
 				<cds-button
 					kind="primary"
 					href={ templ.URL(downloadURL(p, 1, w.progress.FrameCount)) }
-					data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last" }
+					data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last + '&mirrored=' + $mirrored" }
 				>Download PNG</cds-button>
 			</div>
 		</cds-tile>
@@ -133,6 +142,12 @@ func frameMillis(p reel.Progress) int {
 	return int(math.Round(1000 / p.FramesPerSecond))
 }
 
+// loopStep moves the loop on by one cell. With d frames after the first, a
+// plain loop has d + 1 cells and a mirrored one 2d: forward to the last
+// frame, then backward to the one after the first.
+const loopStep = "$_tick = ($_tick + 1) % ($mirrored && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
+	"$frame = $first + ($_tick <= $last - $first ? $_tick : 2 * ($last - $first) - $_tick)"
+
 // frameURL is the video's cut-out frame at index, from 0.
 func frameURL(videoID string, index int) string {
 	return "/frames/" + videoID + "/" + strconv.Itoa(index)
@@ -160,6 +175,14 @@ func fileName(name string) string {
 	return url.PathEscape(name) + ".png"
 }
 
+// mirroredNote says that the sheet holds the range in both directions.
+func mirroredNote(l reel.Layout) string {
+	if l.Mirrored {
+		return ", forward then backward"
+	}
+	return ""
+}
+
 // number is one fact about a sheet.
 type number struct {
 	label, value string
@@ -168,7 +191,7 @@ type number struct {
 // numbers are the sheet's frame count, cell size, grid and size (S4.7).
 func numbers(l reel.Layout) []number {
 	return []number{
-		{"Frames", fmt.Sprintf("%d (%d to %d)", l.Count(), l.First+1, l.Last+1)},
+		{"Frames", fmt.Sprintf("%d (%d to %d%s)", l.Count(), l.First+1, l.Last+1, mirroredNote(l))},
 		{"Cell", fmt.Sprintf("%d × %d px", l.Cell().X, l.Cell().Y)},
 		{"Grid", fmt.Sprintf("%d columns × %d rows", l.Columns, l.Rows)},
 		{"Sheet", fmt.Sprintf("%d × %d px", l.Size().X, l.Size().Y)},

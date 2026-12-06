@@ -22,6 +22,10 @@ var ErrRange = errors.New("frame range out of bounds")
 type Layout struct {
 	// First and Last are the range's frame indexes, from 0, both included.
 	First, Last int
+	// Mirrored puts the range in the sheet forward and then backward, so a
+	// player that only plays a sheet's cells in order shows a loop without
+	// a jump. The two end frames are not repeated.
+	Mirrored bool
 	// Crop is the part of every frame that a cell shows: the smallest
 	// rectangle that holds the character in every frame of the range, plus
 	// the margin, within the frame.
@@ -32,8 +36,23 @@ type Layout struct {
 	Frame image.Point
 }
 
-// Count is the number of frames in the range.
-func (l Layout) Count() int { return l.Last - l.First + 1 }
+// Count is the number of cells: the range's frames, and the frames between
+// its ends once more when it is mirrored.
+func (l Layout) Count() int { return len(l.frames()) }
+
+// frames are the frame indexes of the cells, in order.
+func (l Layout) frames() []int {
+	var frames []int
+	for i := l.First; i <= l.Last; i++ {
+		frames = append(frames, i)
+	}
+	if l.Mirrored {
+		for i := l.Last - 1; i > l.First; i-- {
+			frames = append(frames, i)
+		}
+	}
+	return frames
+}
 
 // Cell is the size of one cell.
 func (l Layout) Cell() image.Point { return l.Crop.Size() }
@@ -43,10 +62,11 @@ func (l Layout) Size() image.Point {
 	return image.Pt(l.Columns*l.Crop.Dx(), l.Rows*l.Crop.Dy())
 }
 
-// Layout returns how the video's frames from first to last are laid out, or
-// ErrRange when the video's frames do not cover that range. It reads the
-// boxes measured when the frames were stored, so it decodes nothing.
-func (s Store) Layout(ctx context.Context, videoID string, first, last int) (Layout, error) {
+// Layout returns how the video's frames from first to last are laid out,
+// forward and then backward when mirrored, or ErrRange when the video's
+// frames do not cover that range. It reads the boxes measured when the
+// frames were stored, so it decodes nothing.
+func (s Store) Layout(ctx context.Context, videoID string, first, last int, mirrored bool) (Layout, error) {
 	var got struct {
 		Count  int `db:"frames"`
 		Left   int `db:"box_left"`
@@ -77,31 +97,39 @@ func (s Store) Layout(ctx context.Context, videoID string, first, last int) (Lay
 		// Nothing but transparent frames: keep whole frames.
 		crop = frame
 	}
-	count := last - first + 1
-	columns := int(math.Ceil(math.Sqrt(float64(count))))
-	return Layout{First: first, Last: last, Crop: crop, Columns: columns, Rows: (count + columns - 1) / columns, Frame: frame.Size()}, nil
+	layout := Layout{First: first, Last: last, Mirrored: mirrored, Crop: crop, Frame: frame.Size()}
+	count := layout.Count()
+	layout.Columns = int(math.Ceil(math.Sqrt(float64(count))))
+	layout.Rows = (count + layout.Columns - 1) / layout.Columns
+	return layout, nil
 }
 
 // Sheet returns the sprite sheet of the video's frames from first to last
 // as a PNG: the frames cropped to one cell size, left to right and top to
-// bottom (S4.7). It returns ErrRange when the frames do not cover the range.
-func (s Store) Sheet(ctx context.Context, videoID string, first, last int) ([]byte, error) {
-	layout, err := s.Layout(ctx, videoID, first, last)
+// bottom, forward and then backward when mirrored (S4.7). It returns
+// ErrRange when the frames do not cover the range.
+func (s Store) Sheet(ctx context.Context, videoID string, first, last int, mirrored bool) ([]byte, error) {
+	layout, err := s.Layout(ctx, videoID, first, last, mirrored)
 	if err != nil {
 		return nil, err
 	}
 	sheet := image.NewNRGBA(image.Rectangle{Max: layout.Size()})
 	cell := layout.Cell()
-	for i := first; i <= last; i++ {
-		data, err := s.Frame(ctx, videoID, i)
-		if err != nil {
-			return nil, err
+	// A mirrored range shows a frame twice; it is decoded once.
+	decoded := map[int]image.Image{}
+	for n, i := range layout.frames() {
+		frame, ok := decoded[i]
+		if !ok {
+			data, err := s.Frame(ctx, videoID, i)
+			if err != nil {
+				return nil, err
+			}
+			if frame, err = png.Decode(bytes.NewReader(data)); err != nil {
+				return nil, s.logged(ctx, "decode frame", fmt.Errorf("frame %d: %w", i, err))
+			}
+			decoded[i] = frame
 		}
-		frame, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			return nil, s.logged(ctx, "decode frame", fmt.Errorf("frame %d: %w", i, err))
-		}
-		at := image.Pt((i-first)%layout.Columns*cell.X, (i-first)/layout.Columns*cell.Y)
+		at := image.Pt(n%layout.Columns*cell.X, n/layout.Columns*cell.Y)
 		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(cell)}, frame, layout.Crop.Min, draw.Src)
 	}
 	var buf bytes.Buffer

@@ -31,7 +31,7 @@ func TestLayout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last)
+			got, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last, false)
 
 			if err != nil {
 				t.Fatalf("Layout(%d, %d) = %v, want no error", tt.first, tt.last, err)
@@ -60,7 +60,7 @@ func TestLayoutOutOfRange(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last)
+			_, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last, false)
 
 			if !errors.Is(err, ErrRange) {
 				t.Errorf("Layout(%d, %d) = %v, want ErrRange", tt.first, tt.last, err)
@@ -76,7 +76,7 @@ func TestSheet(t *testing.T) {
 	// is columns 2 to 8 of the frame, and the sheet has one cell per frame.
 	f.frames(t, image.Rect(0, 0, 1, 1), image.Rect(6, 2, 7, 3), image.Rect(7, 2, 8, 3))
 
-	data, err := f.store.Sheet(t.Context(), videoID, 1, 2)
+	data, err := f.store.Sheet(t.Context(), videoID, 1, 2, false)
 
 	if err != nil {
 		t.Fatalf("Sheet(1, 2) = %v, want no error", err)
@@ -97,5 +97,65 @@ func TestSheet(t *testing.T) {
 	}
 	if got := color.NRGBAModel.Convert(sheet.At(5, 2)).(color.NRGBA); got.A != 0 {
 		t.Errorf("Sheet(1, 2) pixel (5, 2) = %v, want transparent", got)
+	}
+}
+
+func TestLayoutMirrored(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.frames(t, image.Rect(1, 2, 2, 3), image.Rect(2, 2, 3, 3), image.Rect(3, 2, 4, 3), image.Rect(4, 2, 5, 3))
+	tests := []struct {
+		name        string
+		first, last int
+		count       int
+		columns     int
+		rows        int
+	}{
+		{name: "one frame is shown once", first: 0, last: 0, count: 1, columns: 1, rows: 1},
+		{name: "two frames have nothing between them to play backward", first: 0, last: 1, count: 2, columns: 2, rows: 1},
+		{name: "four frames add the two between the ends", first: 0, last: 3, count: 6, columns: 3, rows: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last, true)
+
+			if err != nil {
+				t.Fatalf("Layout(%d, %d, mirrored) = %v, want no error", tt.first, tt.last, err)
+			}
+			if got.Count() != tt.count || got.Columns != tt.columns || got.Rows != tt.rows {
+				t.Errorf("Layout(%d, %d, mirrored) = %d cells in %d columns x %d rows; want %d in %d x %d",
+					tt.first, tt.last, got.Count(), got.Columns, got.Rows, tt.count, tt.columns, tt.rows)
+			}
+		})
+	}
+}
+
+func TestSheetMirrored(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	// The character moves right: x 1, 2, 3. The cell is the whole 8x6 frame,
+	// and the cells are frames 0, 1, 2 and then 1 again, in a 2x2 grid.
+	f.frames(t, image.Rect(1, 2, 2, 3), image.Rect(2, 2, 3, 3), image.Rect(3, 2, 4, 3))
+
+	data, err := f.store.Sheet(t.Context(), videoID, 0, 2, true)
+
+	if err != nil {
+		t.Fatalf("Sheet(0, 2, mirrored) = %v, want no error", err)
+	}
+	sheet, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("Sheet(0, 2, mirrored) is not a PNG: %v", err)
+	}
+	if got := sheet.Bounds().Size(); got != image.Pt(16, 12) {
+		t.Fatalf("Sheet(0, 2, mirrored) is %v, want four 8x6 cells in a 2x2 grid, 16x12", got)
+	}
+	red := color.NRGBA{255, 0, 0, 255}
+	// The character of frames 0, 1, 2 and 1, each in its cell.
+	for _, at := range []image.Point{{1, 2}, {8 + 2, 2}, {3, 6 + 2}, {8 + 2, 6 + 2}} {
+		if got := color.NRGBAModel.Convert(sheet.At(at.X, at.Y)); got != red {
+			t.Errorf("Sheet(0, 2, mirrored) pixel %v = %v, want the character's red", at, got)
+		}
 	}
 }
