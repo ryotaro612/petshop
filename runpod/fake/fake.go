@@ -98,11 +98,13 @@ func (s Server) run(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error": "invalid JSON"}`, http.StatusBadRequest)
 		return
 	}
-	if resp, err := http.Get(body.Input.Image); err != nil || resp.StatusCode != http.StatusOK {
+	resp, err := http.Get(body.Input.Image)
+	if err == nil {
+		resp.Body.Close()
+	}
+	if err != nil || resp.StatusCode != http.StatusOK {
 		http.Error(w, `{"error": "Invalid image URL"}`, http.StatusBadRequest)
 		return
-	} else {
-		resp.Body.Close()
 	}
 	// Runpod's ids are a UUID with a suffix, such as "d5401530-…-e1".
 	id := uuid.NewV4().String() + "-e1"
