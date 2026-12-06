@@ -130,8 +130,8 @@ type frameRange struct {
 	Last  int `json:"last"`
 }
 
-// NewLayoutHandler shows the sheet of the frames in the $first to $last
-// signals: its numbers and its grid (S4.7).
+// NewLayoutHandler shows the numbers of the sheet of the frames in the
+// $first to $last signals (S4.7).
 func (s Step) NewLayoutHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var chosen frameRange
@@ -154,7 +154,7 @@ func (s Step) NewLayoutHandler() http.Handler {
 		case err != nil:
 			errorpage.Serve(w, r, http.StatusInternalServerError)
 		default:
-			datastar.NewSSE(w, r).PatchElementTempl(sheetSection(videoID, sheet))
+			datastar.NewSSE(w, r).PatchElementTempl(sheetNumbers(sheet))
 		}
 	})
 }

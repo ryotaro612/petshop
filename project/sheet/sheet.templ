@@ -47,10 +47,10 @@ templ workSection(p project.Project, w work) {
 	</section>
 }
 
-// editor chooses a range of the cut-out frames. The range lives in the
-// $first and $last signals, counted from 1, so the two end frames and the
-// loop follow the slider at once in the browser; the sheet below is asked
-// for once the slider rests.
+// editor chooses a range of the cut-out frames and previews it. The range
+// lives in the $first and $last signals, counted from 1, so the loop follows
+// the slider at once in the browser; the sheet's numbers are asked for once
+// the slider rests.
 templ editor(p project.Project, w work) {
 	<div
 		class="sheet-editor"
@@ -78,27 +78,23 @@ templ editor(p project.Project, w work) {
 				<cds-slider-input aria-label="First frame" type="number"></cds-slider-input>
 				<cds-slider-input aria-label="Last frame" type="number"></cds-slider-input>
 			</cds-slider>
-			<p class="cds--type-helper-text-01" data-text={ fmt.Sprintf("'Frames ' + $first + ' to ' + $last + ' of %d (' + ($last - $first + 1) + ' frames)'", w.progress.FrameCount) }></p>
-			// A loop works when the last frame flows into the first, so the two
-			// are shown side by side (S4.4).
-			<div class="sheet-ends">
-				@endFrame(w.videoID, "First frame", "$first")
-				@endFrame(w.videoID, "Last frame", "$last")
-				<figure class="sheet-figure">
-					<figcaption class="cds--type-label-01">Loop</figcaption>
-					<img class="sheet-frame" alt="The chosen frames, repeating" { framePath(w.videoID, "$frame")... }/>
-				</figure>
+			// The loop is the result and the only preview (S4.5): whether the
+			// last frame flows into the first shows as it repeats. It keeps the
+			// video's shape, which the stylesheet reads from the two numbers.
+			<figure class="sheet-figure" style={ fmt.Sprintf("--frame-width: %d; --frame-height: %d", w.progress.Width, w.progress.Height) }>
+				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ' (' + ($last - $first + 1) + ' frames)'">Loop</figcaption>
+				<img class="sheet-frame" alt="The chosen frames, repeating" { framePath(w.videoID, "$frame")... }/>
+			</figure>
+			@sheetNumbers(w.sheet)
+			<div class="sheet-actions">
+				// The sheet is built when it is asked for; it is not stored (S4.8).
+				<cds-button
+					kind="primary"
+					href={ templ.URL(downloadURL(p, 1, w.progress.FrameCount)) }
+					data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last" }
+				>Download PNG</cds-button>
 			</div>
 		</cds-tile>
-		@sheetSection(w.videoID, w.sheet)
-		<div class="sheet-actions">
-			// The sheet is built when it is asked for; it is not stored (S4.8).
-			<cds-button
-				kind="primary"
-				href={ templ.URL(downloadURL(p, 1, w.progress.FrameCount)) }
-				data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last" }
-			>Download PNG</cds-button>
-		</div>
 		// Every frame, loaded once and kept by the browser, so the loop does
 		// not wait for frames it has not shown yet.
 		<div hidden>
@@ -109,37 +105,18 @@ templ editor(p project.Project, w work) {
 	</div>
 }
 
-// endFrame is one end of the range: the frame the signal names, counted
-// from 1, with its label.
-templ endFrame(videoID, label, signal string) {
-	<figure class="sheet-figure">
-		<figcaption class="cds--type-label-01" data-text={ "'" + label + " ' + " + signal }>{ label }</figcaption>
-		<img class="sheet-frame" alt={ label } { framePath(videoID, signal)... }/>
-	</figure>
-}
-
-// sheetSection is the sprite sheet of a range: its numbers, and its frames
-// in their grid, each cropped to the cell (S4.6, S4.7). It shows the stored
-// frames in place, so nothing is built until the sheet is downloaded.
-templ sheetSection(videoID string, l reel.Layout) {
-	<section id="sheet-layout" class="sheet-layout">
-		<h2 class="cds--type-heading-03">Sprite sheet</h2>
-		<dl class="sheet-numbers">
-			for _, n := range numbers(l) {
-				<div>
-					<dt class="cds--type-label-01">{ n.label }</dt>
-					<dd class="cds--type-body-compact-01">{ n.value }</dd>
-				</div>
-			}
-		</dl>
-		<div class="sheet-grid" style={ gridStyle(l) }>
-			for i := l.First; i <= l.Last; i++ {
-				<div class="sheet-cell">
-					<img src={ frameURL(videoID, i) } alt={ "Frame " + strconv.Itoa(i+1) } loading="lazy"/>
-				</div>
-			}
-		</div>
-	</section>
+// sheetNumbers are the numbers of the sheet that Download builds from the
+// range: its frame count, cell size, grid and size (S4.6, S4.7). They come
+// from the server, which knows each frame's character box.
+templ sheetNumbers(l reel.Layout) {
+	<dl id="sheet-layout" class="sheet-numbers">
+		for _, n := range numbers(l) {
+			<div>
+				<dt class="cds--type-label-01">{ n.label }</dt>
+				<dd class="cds--type-body-compact-01">{ n.value }</dd>
+			</div>
+		}
+	</dl>
 }
 
 // progressLabel says how far the frames are.
@@ -196,12 +173,4 @@ func numbers(l reel.Layout) []number {
 		{"Grid", fmt.Sprintf("%d columns × %d rows", l.Columns, l.Rows)},
 		{"Sheet", fmt.Sprintf("%d × %d px", l.Size().X, l.Size().Y)},
 	}
-}
-
-// gridStyle passes the layout to the stylesheet, which crops each frame to
-// the cell: the columns, the cell's and the frame's size, and where the cell
-// starts in the frame.
-func gridStyle(l reel.Layout) string {
-	return fmt.Sprintf("--columns: %d; --cell-width: %d; --cell-height: %d; --frame-width: %d; --crop-left: %d; --crop-top: %d",
-		l.Columns, l.Cell().X, l.Cell().Y, l.Frame.X, l.Crop.Min.X, l.Crop.Min.Y)
 }

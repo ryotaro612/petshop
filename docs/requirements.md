@@ -53,10 +53,10 @@ Redesigned on 2026-12-06: every frame is cut out up front, so choosing a range i
 - **S4.1** The app takes every frame of the video selected in step 3 at the video's own frame rate (24 fps for WAN 2.5); frames are neither dropped nor interpolated.
 - **S4.2** Opening the step starts cutting the character out of every frame with rembg, in the background, with visible progress; the user can leave the page, and the app resumes after a restart. Only the selected video is processed. The cut-out frames are stored, so they are made once per video, whatever ranges and sheets follow.
 - **S4.3** rembg removes the background color fringe from soft edges (its `-dc` option), so semi-transparent pixels (hair, anti-aliasing) are kept without a colored halo. It added no measurable time.
-- **S4.4** The user chooses the first and the last frame with a two-handle slider. The two frames are shown side by side, since a loop works when the last flows into the first. There is no per-frame editing: a bad frame is avoided by changing the range or generating another video.
-- **S4.5** The page previews the loop: an animation that repeats the chosen frames at the video's frame rate, over a checkerboard background, updating as the range changes.
+- **S4.4** The user chooses the first and the last frame with a two-handle slider. There is no per-frame editing: a bad frame is avoided by changing the range or generating another video.
+- **S4.5** The page previews the loop, large: an animation that repeats the chosen frames at the video's frame rate, over a checkerboard background, updating as the range changes. It is the only preview: whether the last frame flows into the first shows as it repeats, and neither the two end frames nor the sheet image are shown.
 - **S4.6** The cell size is the smallest rectangle that contains the character in every frame of the range, plus a margin of a few pixels so soft edges are not clipped. The frame count is the range's length. Frames keep the video's resolution; no scale option for now.
-- **S4.7** Frames are laid out in a grid as close to square as possible, left to right and top to bottom. The page shows the sheet image with the cell size, the frame count, and the number of columns and rows.
+- **S4.7** Frames are laid out in a grid as close to square as possible, left to right and top to bottom. The page shows the sheet's numbers next to Download: the frame count, the cell size, the columns and rows, and the sheet's size.
 - **S4.8** The user downloads the sheet as a PNG only (no metadata file). Sheets are not stored or listed: the cut-out frames are what takes minutes to make, and they are stored, so a sheet is rebuilt from them and a range whenever it is wanted.
 
 Not built yet, deferred on 2026-12-06:

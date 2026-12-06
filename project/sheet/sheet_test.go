@@ -209,13 +209,10 @@ func TestLayout(t *testing.T) {
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	for _, want := range []string{`id="sheet-layout"`, "2 (2 to 3)", "2 columns × 1 rows", `src="/frames/` + videoID + `/1"`, `src="/frames/` + videoID + `/2"`} {
+	for _, want := range []string{`id="sheet-layout"`, "2 (2 to 3)", "8 × 6 px", "2 columns × 1 rows", "16 × 6 px"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s: body is missing %q:\n%s", target, want, body)
 		}
-	}
-	if strings.Contains(body, `src="/frames/`+videoID+`/0"`) {
-		t.Errorf("GET %s shows frame 1, which is outside the range", target)
 	}
 }
 
