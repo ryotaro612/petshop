@@ -14,6 +14,9 @@ importers:
       '@carbon/web-components':
         specifier: ^2.68.0
         version: 2.68.0(sass@1.108.2)
+      '@ibm/plex-sans':
+        specifier: ^2.0.0
+        version: 2.0.0
       sass-embedded:
         specifier: ^1.108.2
         version: 1.108.2
@@ -100,6 +103,9 @@ packages:
 
   '@ibm/plex-sans@1.1.0':
     resolution: {integrity: sha512-WPgvO6Yfj2w5YbhyAr1tv95RUz4LRJlqN+CmYvBglabXteufP1D1E9BABMde+ZIKdRbFJDoKF5eQzfhpnbgZcQ==}
+
+  '@ibm/plex-sans@2.0.0':
+    resolution: {integrity: sha512-iGvuyYd1nBw5ojlspC+uMKvQNd1rlbPR4LX9bzn6KsnXULPemANYmHyZPlrDGDBWaJb84crU/A4rNoH5dl3/Wg==}
 
   '@ibm/plex-serif@2.0.0':
     resolution: {integrity: sha512-xVu9JsC18tBoQF2M6fofpsWrHj5a94saxlOZbYmXoC0E3UfjgS1JlibgrnaUJjnkLlEyCpMgI2PdhkDxijw0gA==}
@@ -827,6 +833,10 @@ snapshots:
       '@ibm/telemetry-js': 1.12.0
 
   '@ibm/plex-sans@1.1.0':
+    dependencies:
+      '@ibm/telemetry-js': 1.12.0
+
+  '@ibm/plex-sans@2.0.0':
     dependencies:
       '@ibm/telemetry-js': 1.12.0
 

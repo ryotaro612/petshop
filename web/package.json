@@ -8,6 +8,7 @@
   "devDependencies": {
     "@carbon/styles": "1.120.0",
     "@carbon/web-components": "^2.68.0",
+    "@ibm/plex-sans": "^2.0.0",
     "sass-embedded": "^1.108.2",
     "vite": "^8.4.0"
   }

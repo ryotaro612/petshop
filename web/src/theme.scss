@@ -3,6 +3,19 @@
 // utility classes (.cds--type-heading-04, .cds--type-body-01, …), so pages set
 // type through Carbon instead of font-size. Only these are compiled, not
 // Carbon's full stylesheet. Vite writes this to carbon.css.
+// IBM Plex Sans, Carbon's typeface, from the @ibm/plex-sans package: without
+// its @font-face rules the pages fall back to the system font. Mono and Serif
+// are left out, since no page uses them.
+@use '@carbon/styles/scss/config' with (
+  $use-per-family-plex: true,
+  $font-path: '@ibm/plex'
+);
+@use '@carbon/styles/scss/fonts' with (
+  $fonts: (
+    IBM-Plex-Mono: false,
+    IBM-Plex-Serif: false,
+  )
+);
 @use '@carbon/styles/scss/themes';
 @use '@carbon/styles/scss/type';
 @use '@carbon/styles/scss/theme' with (
