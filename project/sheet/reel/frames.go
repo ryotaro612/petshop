@@ -20,8 +20,8 @@ type Progress struct {
 	FramesPerSecond float64 `db:"frames_per_second"`
 	Width           int     `db:"width"`
 	Height          int     `db:"height"`
-	// Failed reports whether the extraction stopped because ffmpeg or rembg
-	// failed; the app's log says which.
+	// Failed reports whether the extraction stopped, because ffmpeg failed
+	// or the video has no chroma key background; the app's log says which.
 	Failed bool `db:"failed"`
 }
 
@@ -101,20 +101,6 @@ func (s Store) describe(ctx context.Context, videoID string, count int, fps floa
 		`INSERT INTO frame_sets (video_id, frame_count, frames_per_second, width, height) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT DO NOTHING`, videoID, count, fps, size.X, size.Y)
 	return s.logged(ctx, "store frame set", err)
-}
-
-// stored returns the indexes of the video's frames that are already cut
-// out, so a resumed extraction skips them.
-func (s Store) stored(ctx context.Context, videoID string) (map[int]bool, error) {
-	var indexes []int
-	if err := s.db.SelectContext(ctx, &indexes, "SELECT frame_index FROM video_frames WHERE video_id = ?", videoID); err != nil {
-		return nil, s.logged(ctx, "list stored frames", err)
-	}
-	done := make(map[int]bool, len(indexes))
-	for _, i := range indexes {
-		done[i] = true
-	}
-	return done, nil
 }
 
 // add stores the video's cut-out frame at index, with box, the smallest

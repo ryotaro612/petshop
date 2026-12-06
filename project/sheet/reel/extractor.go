@@ -5,12 +5,14 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
 	"image/png"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,11 +23,10 @@ import (
 
 // Tools are the external commands that take a video apart.
 type Tools struct {
-	// FFmpeg writes a video's frames as PNG files, and FFprobe, which comes
-	// with it, reads the video's frame rate and size.
+	// FFmpeg writes a video's frames as PNG files with the background keyed
+	// out, and FFprobe, which comes with it, reads the video's frame rate
+	// and size.
 	FFmpeg, FFprobe string
-	// Rembg cuts the character out of a folder of frames.
-	Rembg string
 }
 
 // Extractor cuts out the frames of requested videos in the background, so
@@ -58,8 +59,8 @@ func (e Extractor) Run(ctx context.Context, interval time.Duration) {
 }
 
 // Poll cuts out the frames of each requested video that is not done, one
-// video at a time, since rembg uses every core. A failure is logged with its
-// cause, and the video is marked as failed until the user tries again.
+// video at a time. A failure is logged with its cause, and the video is
+// marked as failed until the user tries again.
 func (e Extractor) Poll(ctx context.Context) {
 	ids, err := e.frames.pending(ctx)
 	if err != nil {
@@ -73,8 +74,8 @@ func (e Extractor) Poll(ctx context.Context) {
 	}
 }
 
-// extract takes the video's frames out with ffmpeg and cuts the character
-// out of those not stored yet with rembg, storing each as rembg writes it.
+// extract takes the video's frames out with ffmpeg, which makes the chroma
+// key background of step 2 transparent (S4.2), and stores them.
 func (e Extractor) extract(ctx context.Context, videoID string) error {
 	video, err := e.frames.video(ctx, videoID)
 	if err != nil {
@@ -85,11 +86,8 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	in, out, file := filepath.Join(dir, "in"), filepath.Join(dir, "out"), filepath.Join(dir, "video.mp4")
+	out, file, first := filepath.Join(dir, "out"), filepath.Join(dir, "video.mp4"), filepath.Join(dir, "first.png")
 	if err := os.WriteFile(file, video, 0o600); err != nil {
-		return err
-	}
-	if err := os.Mkdir(in, 0o700); err != nil {
 		return err
 	}
 	if err := os.Mkdir(out, 0o700); err != nil {
@@ -99,57 +97,112 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 	if err != nil {
 		return err
 	}
-	// Every frame at the video's own rate, numbered from 00001 (S4.1).
-	if output, err := exec.CommandContext(ctx, e.tools.FFmpeg, "-v", "error", "-i", file, filepath.Join(in, "%05d.png")).CombinedOutput(); err != nil {
-		return fmt.Errorf("ffmpeg: %w: %s", err, output)
+	// The key is read from the video's first frame, not taken from step 2's
+	// fill: the video model shifts the color (a #00FF00 fill came back as
+	// #1DE61C), and the nearer the key, the cleaner the edges.
+	if output, err := exec.CommandContext(ctx, e.tools.FFmpeg, "-v", "error", "-i", file, "-frames:v", "1", first).CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg: %w: %s", err, tail(string(output)))
 	}
-	names, err := pngs(in)
+	data, err := os.ReadFile(first)
+	if err != nil {
+		return fmt.Errorf("ffmpeg wrote no first frame: %w", err)
+	}
+	key, err := background(data)
+	if err != nil {
+		return err
+	}
+	// Every frame at the video's own rate, numbered from 00001 (S4.1).
+	if output, err := exec.CommandContext(ctx, e.tools.FFmpeg, "-v", "error", "-i", file, "-vf", keyFilter(key), filepath.Join(out, "%05d.png")).CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg: %w: %s", err, tail(string(output)))
+	}
+	names, err := pngs(out)
 	if err != nil || len(names) == 0 {
 		return fmt.Errorf("ffmpeg wrote no frames: %v", err)
 	}
 	if err := e.frames.describe(ctx, videoID, len(names), fps, size); err != nil {
 		return err
 	}
-	done, err := e.frames.stored(ctx, videoID)
-	if err != nil {
-		return err
-	}
 	for _, name := range names {
-		if done[index(name)] {
-			os.Remove(filepath.Join(in, name))
+		data, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			return err
+		}
+		box, err := opaque(data)
+		if err != nil {
+			return fmt.Errorf("ffmpeg wrote a frame that is not a PNG: %w", err)
+		}
+		// A frame stored by an attempt that stopped halfway is kept.
+		if err := e.frames.add(ctx, videoID, index(name), data, box); err != nil {
+			return err
 		}
 	}
-	// One rembg process for the folder loads the model once; -dc removes the
-	// background color fringe from soft edges (S4.3).
-	// rembg stops with this function, however it returns, so a failure
-	// while storing does not leave it running on every core.
-	run, stop := context.WithCancel(ctx)
-	defer stop()
-	cmd := exec.CommandContext(run, e.tools.Rembg, "p", "-dc", in, out)
-	var output bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &output, &output
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("rembg: %w", err)
+	return nil
+}
+
+// keyFilter is the ffmpeg filter that makes key transparent. The similarity
+// (0.13) and blend (0.06) were chosen on a real WAN 2.5 video: no fringe of
+// the key color stayed on hair or outlines. despill takes the key's tint off
+// the edges that remain, and knows only green and blue screens (S4.3).
+func keyFilter(key color.NRGBA) string {
+	filter := fmt.Sprintf("chromakey=0x%02X%02X%02X:0.13:0.06", key.R, key.G, key.B)
+	switch {
+	case key.G > key.R && key.G > key.B:
+		filter += ",despill=type=green"
+	case key.B > key.R && key.B > key.G:
+		filter += ",despill=type=blue"
 	}
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case err := <-exited:
-			if err != nil {
-				return fmt.Errorf("rembg: %w: %s", err, tail(output.String()))
-			}
-			return e.store(ctx, videoID, out, false)
-		case <-ticker.C:
-			if err := e.store(ctx, videoID, out, true); err != nil {
-				stop()
-				<-exited
-				return err
-			}
+	return filter + ",format=rgba"
+}
+
+// background returns the flat color around the edge of the frame in the PNG,
+// the chroma key that step 2 filled the image's background with. It is the
+// median of the edge's pixels, so a character that touches the edge does not
+// change it. A frame whose edge is not mostly one saturated color has no key
+// to remove, which is an error: a gray or white key would also remove the
+// character's unsaturated colors.
+func background(data []byte) (color.NRGBA, error) {
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return color.NRGBA{}, fmt.Errorf("ffmpeg wrote a first frame that is not a PNG: %w", err)
+	}
+	b := img.Bounds()
+	var edge []color.NRGBA
+	at := func(x, y int) {
+		edge = append(edge, color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA))
+	}
+	for x := b.Min.X; x < b.Max.X; x++ {
+		at(x, b.Min.Y)
+		at(x, b.Max.Y-1)
+	}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		at(b.Min.X, y)
+		at(b.Max.X-1, y)
+	}
+	median := func(channel func(color.NRGBA) uint8) uint8 {
+		values := make([]uint8, len(edge))
+		for i, c := range edge {
+			values[i] = channel(c)
+		}
+		slices.Sort(values)
+		return values[len(values)/2]
+	}
+	key := color.NRGBA{
+		R: median(func(c color.NRGBA) uint8 { return c.R }),
+		G: median(func(c color.NRGBA) uint8 { return c.G }),
+		B: median(func(c color.NRGBA) uint8 { return c.B }),
+		A: 255,
+	}
+	near := func(a, b uint8) bool { return max(a, b)-min(a, b) <= 24 }
+	flat := 0
+	for _, c := range edge {
+		if near(c.R, key.R) && near(c.G, key.G) && near(c.B, key.B) {
+			flat++
 		}
 	}
+	if flat*2 < len(edge) || max(key.R, key.G, key.B)-min(key.R, key.G, key.B) < 96 {
+		return color.NRGBA{}, fmt.Errorf("the video's background is not a flat chroma key color: #%02X%02X%02X covers %d of %d edge pixels", key.R, key.G, key.B, flat, len(edge))
+	}
+	return key, nil
 }
 
 // probe returns the video's frame rate and frame size.
@@ -176,39 +229,6 @@ func (e Extractor) probe(ctx context.Context, file string) (fps float64, size im
 		return 0, image.Point{}, fmt.Errorf("ffprobe: unexpected answer %q", output)
 	}
 	return num / den, size, nil
-}
-
-// store keeps the cut-out frames rembg has written to dir and removes their
-// files. While rembg runs, a file may be half-written: it leaves the newest
-// file, and any file that does not decode yet, for a later pass. Once rembg
-// has exited, a file that does not decode is an error.
-func (e Extractor) store(ctx context.Context, videoID, dir string, running bool) error {
-	names, err := pngs(dir)
-	if err != nil {
-		return err
-	}
-	if running && len(names) > 0 {
-		names = names[:len(names)-1]
-	}
-	for _, name := range names {
-		path := filepath.Join(dir, name)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		box, err := opaque(data)
-		if err != nil && running {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("rembg wrote a frame that is not a PNG: %w", err)
-		}
-		if err := e.frames.add(ctx, videoID, index(name), data, box); err != nil {
-			return err
-		}
-		os.Remove(path)
-	}
-	return nil
 }
 
 // pngs returns the names of the PNG files in dir, in frame order.

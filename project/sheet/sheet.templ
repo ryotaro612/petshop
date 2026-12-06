@@ -36,11 +36,11 @@ templ workSection(p project.Project, w work) {
 			<p class="cds--type-body-01">Select a video in step 3 to make a sprite sheet from it.</p>
 		} else if w.progress.Failed {
 			// The log has the cause; the page names what to check.
-			<cds-inline-notification kind="error" hide-close-button title="Could not prepare the frames" subtitle="Check that ffmpeg and rembg are installed (make dev installs rembg) and look at the app's log, then try again."></cds-inline-notification>
+			<cds-inline-notification kind="error" hide-close-button title="Could not prepare the frames" subtitle="Check that the video's background is a flat chroma key color (in step 2, tick Add chroma key background before saving the image) and that ffmpeg is installed. The app's log has the cause."></cds-inline-notification>
 			<cds-button kind="primary" data-on:click={ "@post('" + Path(p.ProjectID) + "/retry')" }>Try again</cds-button>
 		} else if !w.progress.Done() {
 			@progressBar(w.progress)
-			<p class="cds--type-helper-text-01">Each frame takes about 6 seconds. You can leave this page; the work continues in the background.</p>
+			<p class="cds--type-helper-text-01">You can leave this page; the work continues in the background.</p>
 		} else {
 			@editor(p, w)
 		}
@@ -131,8 +131,8 @@ templ sheetNumbers(l reel.Layout) {
 
 // progressBar is Carbon's progress bar, which is for a process of more than
 // a few seconds: indeterminate while ffmpeg extracts the frames, whose
-// number is not known yet, and then determinate, counting the frames whose
-// background is removed.
+// number is not known yet, and then determinate, counting the frames
+// stored.
 templ progressBar(p reel.Progress) {
 	if p.FrameCount == 0 {
 		<cds-progress-bar id="sheet-progress" class="sheet-progress" label="Extracting the frames from the video"></cds-progress-bar>
@@ -140,7 +140,7 @@ templ progressBar(p reel.Progress) {
 		<cds-progress-bar
 			id="sheet-progress"
 			class="sheet-progress"
-			label="Removing the background"
+			label="Storing the frames"
 			helper-text={ fmt.Sprintf("Frame %d of %d", p.CutOut, p.FrameCount) }
 			value={ strconv.Itoa(p.CutOut) }
 			max={ strconv.Itoa(p.FrameCount) }

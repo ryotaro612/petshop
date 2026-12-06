@@ -192,7 +192,7 @@ func TestFailureAndRetry(t *testing.T) {
 
 	body := a.do(t, http.MethodPost, target).Body.String()
 
-	if !strings.Contains(failed, "Check that ffmpeg and rembg are installed") || !strings.Contains(failed, "Try again") {
+	if !strings.Contains(failed, "flat chroma key color") || !strings.Contains(failed, "Try again") {
 		t.Errorf("GET %s after a failure should show why and offer Try again:\n%s", Path(a.projectID), failed)
 	}
 	if want := "Frame 1 of 4"; !strings.Contains(body, want) {

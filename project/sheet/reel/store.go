@@ -1,6 +1,6 @@
 // Package reel is step 4's internal logic, apart from its page: the frames
 // of a project's selected video with the character cut out, the worker that
-// makes them with ffmpeg and rembg, and the sprite sheet laid out from a
+// makes them with ffmpeg, and the sprite sheet laid out from a
 // range of them. Package sheet serves it over HTTP.
 package reel
 

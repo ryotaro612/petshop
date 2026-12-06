@@ -20,16 +20,16 @@ import (
 const videoID = "0193a7c0-0000-7000-8000-0000000000b1"
 
 // fixture is step 4's logic on a new database: a project whose selected
-// video has frames of 8x6 pixels, and stand-ins for ffmpeg and rembg.
+// video has frames of 8x6 pixels, and stand-ins for ffmpeg and ffprobe.
 type fixture struct {
 	store     Store
 	db        *sqlx.DB
 	projectID string
-	// tools are scripts: ffprobe reports 8x6 at 24 fps, ffmpeg writes
-	// frameCount copies of a frame whose character is the red square of
-	// character(), and rembg copies its input folder to its output.
+	// tools are scripts: ffprobe reports 8x6 at 24 fps, and ffmpeg writes
+	// the first frame, the red square of character() on a green key, or
+	// frameCount copies of the frame keyed out, the square alone.
 	tools Tools
-	// runs counts rembg's runs, one line each.
+	// runs counts ffmpeg's runs that write every frame, one line each.
 	runs string
 }
 
@@ -60,27 +60,63 @@ func newFixture(t *testing.T) fixture {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
+	runs := filepath.Join(t.TempDir(), "runs")
+	tools := Tools{
+		FFprobe: script(t, `echo "8,6,24/1"`),
+		FFmpeg:  fakeFFmpeg(t, keyed(t, color.NRGBA{0, 255, 0, 255}), runs),
+	}
+	return fixture{store: NewStore(db, logger), db: db, projectID: p.ProjectID, tools: tools, runs: runs}
+}
+
+// script is an executable bash script with body.
+func script(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "script")
+	if err := os.WriteFile(path, []byte("#!/bin/bash\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// fakeFFmpeg stands in for ffmpeg, whose last argument is its output: asked
+// for one file, it writes first, the video's first frame; asked for the
+// pattern dir/%05d.png, it writes frameCount cut-out frames and adds a line
+// to runs.
+func fakeFFmpeg(t *testing.T, first []byte, runs string) string {
+	t.Helper()
 	dir := t.TempDir()
-	frame := filepath.Join(dir, "frame.png")
+	source, frame := filepath.Join(dir, "first.png"), filepath.Join(dir, "frame.png")
+	if err := os.WriteFile(source, first, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(frame, character(t, image.Rect(2, 1, 5, 4)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runs := filepath.Join(dir, "runs")
-	script := func(name, body string) string {
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte("#!/bin/bash\n"+body+"\n"), 0o755); err != nil {
-			t.Fatal(err)
+	return script(t, `out="${@: -1}"
+if [[ "$out" != *%* ]]; then cp '`+source+`' "$out"; exit; fi
+echo run >> '`+runs+`'
+for i in $(seq `+strconv.Itoa(frameCount)+`); do cp '`+frame+`' "$(dirname "$out")/$(printf %05d $i).png"; done`)
+}
+
+// keyed is an 8x6 PNG of the red square of character() on background.
+func keyed(t *testing.T, background color.NRGBA) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 6))
+	for y := range 6 {
+		for x := range 8 {
+			img.Set(x, y, background)
 		}
-		return path
 	}
-	tools := Tools{
-		FFprobe: script("ffprobe", `echo "8,6,24/1"`),
-		// ffmpeg's last argument is the output pattern, dir/%05d.png.
-		FFmpeg: script("ffmpeg", `out=$(dirname "${@: -1}"); for i in $(seq `+strconv.Itoa(frameCount)+`); do cp '`+frame+`' "$out/$(printf %05d $i).png"; done`),
-		// rembg p -dc in out
-		Rembg: script("rembg", `echo run >> '`+runs+`'; cp "$3"/*.png "$4"/`),
+	for y := 1; y < 4; y++ {
+		for x := 2; x < 5; x++ {
+			img.Set(x, y, color.NRGBA{255, 0, 0, 255})
+		}
 	}
-	return fixture{store: NewStore(db, logger), db: db, projectID: p.ProjectID, tools: tools, runs: runs}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 // extractor returns an Extractor on the fixture's database with tools.
@@ -91,11 +127,7 @@ func (f fixture) extractor(tools Tools) Extractor {
 // failing is a command that fails.
 func failing(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "failing")
-	if err := os.WriteFile(path, []byte("#!/bin/bash\necho broken >&2; exit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return script(t, "echo broken >&2; exit 1")
 }
 
 // character is an 8x6 transparent PNG with an opaque red rectangle at box.

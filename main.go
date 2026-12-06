@@ -73,7 +73,7 @@ func main() {
 	// starts; the next start resumes the jobs still running.
 	go studio.NewWorker(db, logger, client, lender, c.FFmpegPath).Run(signaled, videoPollInterval)
 	// Step 4's frames are cut out in the background too, one video at a time.
-	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath, Rembg: c.RembgPath}).Run(signaled, framePollInterval)
+	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath}).Run(signaled, framePollInterval)
 	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
