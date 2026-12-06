@@ -11,6 +11,8 @@ REMBG_DEVICE ?= cpu
 R2_BUCKET ?=
 # The MP4 make dev's fake Runpod returns for every video: MDN's CC0 sample clip.
 FAKE_VIDEO_URL ?= https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
+# The SQLite file make dev keeps its data in, apart from production's, e.g. make dev DEV_DB=tmp/try.sqlite.
+DEV_DB ?= dev.sqlite
 # Flags for the app in make dev and make run, e.g. make dev ARGS="-port 9000".
 ARGS ?=
 
@@ -31,8 +33,8 @@ assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(pa
 
 ##@ Development
 
-dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod and R2, so it needs no secrets and nothing is billed
-	go tool air -- -fake-runpod $(fake_video) $(ARGS)
+dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod and R2, so it needs no secrets and nothing is billed; its data is in DEV_DB
+	go tool air -- -fake-runpod $(fake_video) -db "$(DEV_DB)" $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .

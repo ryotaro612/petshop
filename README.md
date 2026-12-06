@@ -9,7 +9,7 @@ A local web app that turns an anime illustration into a video and then into a sp
 | Go and Node.js, at the versions in `.tool-versions` | building (Node.js is not needed to run the binary) |
 | pnpm | bundling the UI at build time |
 | Python 3 | `make` installs rembg into `.venv` and downloads its model (about 1 GB) on the first run |
-| ffmpeg, with its ffprobe, on the `PATH` | cutting a video into frames |
+| ffmpeg, with its ffprobe, on the `PATH` | removing a video's sound and cutting it into frames |
 
 ## Development
 
@@ -60,12 +60,12 @@ Pass flags through `ARGS` in both modes, for example `make dev ARGS="-port 9000"
 | Flag | Default | Meaning |
 |---|---|---|
 | `-port` | `8790` | port on 127.0.0.1 |
-| `-db` | `petshop.sqlite` | SQLite file, created if missing; it holds every project, image and video |
+| `-db` | `petshop.sqlite` (`dev.sqlite` in `make dev`) | SQLite file, created if missing; it holds every project, image and video |
 | `-rembg` | `.venv/bin/rembg` | rembg command |
 | `-ffmpeg`, `-ffprobe` | found on the `PATH` | ffmpeg commands |
 | `-r2-bucket` | none | R2 bucket; required in production |
 
-Both modes use `petshop.sqlite` in the repository root unless `-db` says otherwise.
+`make dev` keeps its data in `dev.sqlite` (override with `make dev DEV_DB=<file>`), apart from production's, which is in `petshop.sqlite` unless `-db` says otherwise. Both files are in the repository root.
 
 ## Other commands
 
