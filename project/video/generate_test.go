@@ -59,7 +59,7 @@ func TestGenerateRejects(t *testing.T) {
 		value string
 		want  string
 	}{
-		{name: "empty prompt", field: "prompt", value: "  ", want: "Write a prompt."},
+		{name: "empty prompt", field: "prompt", value: "  ", want: "Enter a prompt."},
 		{name: "unknown resolution", field: "resolution", value: "4k", want: "Choose 480p, 720p or 1080p."},
 		{name: "seed that is not a number", field: "seed", value: "abc", want: "Enter a seed from 0"},
 		{name: "negative seed", field: "seed", value: "-1", want: "Enter a seed from 0"},

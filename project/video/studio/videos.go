@@ -83,7 +83,7 @@ func (s Store) Get(ctx context.Context, projectID, id string) (Video, error) {
 }
 
 // forgotten is why a request failed whose job Runpod no longer keeps.
-const forgotten = "Runpod no longer has this job''s result: it keeps a finished job for 30 minutes, and the app was not running to collect it."
+const forgotten = "Runpod no longer has the result. It keeps a finished job for 30 minutes, and the app was not running to collect it in time."
 
 // Data returns the bytes of the video with id, or ErrNotFound.
 func (s Store) Data(ctx context.Context, id string) ([]byte, error) {

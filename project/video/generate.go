@@ -37,7 +37,7 @@ func (s Step) NewGenerateHandler() http.Handler {
 			sse.PatchElementTempl(formNotice(notice{generateFailed, "Select an image for the video in step 2 first."}))
 			return
 		case errors.Is(err, studio.ErrLend):
-			sse.PatchElementTempl(formNotice(notice{generateFailed, "Could not upload the image for Runpod. Check the R2 settings, then try again."}))
+			sse.PatchElementTempl(formNotice(notice{generateFailed, "Could not upload the image to R2 for Runpod. Check the R2 settings, then try again."}))
 			return
 		case errors.Is(err, studio.ErrRefused):
 			sse.PatchElementTempl(formNotice(notice{generateFailed, "Runpod did not accept the request. Check the balance and the app's log, then try again."}))
@@ -71,7 +71,7 @@ func postedRequest(r *http.Request) (req studio.Request, problem string) {
 		Duration:       studio.Duration,
 	}
 	if req.Prompt == "" {
-		return req, "Write a prompt."
+		return req, "Enter a prompt."
 	}
 	if !slices.Contains(runpod.Resolutions, req.Resolution) {
 		return req, "Choose 480p, 720p or 1080p."

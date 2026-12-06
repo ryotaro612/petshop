@@ -149,7 +149,7 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 		err := change(r, p)
 		switch {
 		case errors.Is(err, gallery.ErrImageInUse):
-			s.patchList(sse, r, p, "Step 3 generated videos from this image. Delete those videos first, then delete the image.")
+			s.patchList(sse, r, p, "Videos in step 3 were generated from this image. Delete those videos first, then delete the image.")
 		case err != nil:
 			sse.PatchElementTempl(listMessage("Could not change the images. Reload the page, then try again."))
 		default:

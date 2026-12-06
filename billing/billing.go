@@ -61,5 +61,5 @@ func unavailableReason(err error) string {
 	if _, ok := errors.AsType[*url.Error](err); ok {
 		return "Could not reach Runpod. Check the internet connection, then reload the page."
 	}
-	return "Runpod gave an unexpected answer. Reload the page; if it keeps failing, check the app's log."
+	return "Runpod returned an unexpected response. Reload the page; if it keeps failing, check the app's log."
 }

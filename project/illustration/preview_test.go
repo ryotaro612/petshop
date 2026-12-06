@@ -59,7 +59,7 @@ func TestPreviewTransparentWithoutRembg(t *testing.T) {
 
 	body := a.preview(t, halfTransparentPNG(t), "transparent")
 
-	if want := "Could not make the image transparent"; !strings.Contains(body, want) {
+	if want := "Could not remove the background"; !strings.Contains(body, want) {
 		t.Errorf("POST %s/draft with transparent and no rembg: body = %s, want %q", Path(a.projectID), body, want)
 	}
 }

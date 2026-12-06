@@ -60,7 +60,7 @@ const previewFailed = "Could not preview the image"
 // editProblem tells the user what failed and what to do.
 func editProblem(e retouch.Edits) string {
 	if e.Transparent {
-		return "Could not make the image transparent. Check that rembg is installed (make dev sets it up), then try again."
+		return "Could not remove the background. Check that rembg is installed (make dev installs it), then try again."
 	}
 	return "Could not read the image. Try another PNG, JPEG or WebP file."
 }

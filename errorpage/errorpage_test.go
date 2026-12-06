@@ -15,9 +15,9 @@ func TestPage(t *testing.T) {
 		wantTitle string
 		want      string
 	}{
-		{name: "404 says the page is missing", status: http.StatusNotFound, wantTitle: "Page not found", want: "the project was deleted"},
+		{name: "404 says the page is missing", status: http.StatusNotFound, wantTitle: "Page not found", want: "the project may have been deleted"},
 		{name: "405 says the method is not accepted", status: http.StatusMethodNotAllowed, wantTitle: "Method not allowed", want: "does not accept that kind of request"},
-		{name: "5xx says the app failed", status: http.StatusInternalServerError, wantTitle: "Something went wrong", want: "the details are in the server log"},
+		{name: "5xx says the app failed", status: http.StatusInternalServerError, wantTitle: "Something went wrong", want: "The details are in the app's log"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

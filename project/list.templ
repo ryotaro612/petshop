@@ -27,7 +27,7 @@ templ projectsBody(tiles templ.Component) {
 templ projectTiles(projects []Project, query string) {
 	<div id="projects" class="project-tiles">
 		if len(projects) == 0 && query == "" {
-			<p>No projects yet. Start one with New project.</p>
+			<p>No projects yet. Select New project to start one.</p>
 		} else if len(projects) == 0 {
 			<p>No project name contains “{ query }”.</p>
 		}

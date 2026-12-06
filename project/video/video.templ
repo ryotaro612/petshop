@@ -37,7 +37,7 @@ templ videoList(p project.Project, g studio.Listing) {
 // noVideos says that the list is empty; it stays in the page, hidden, so a
 // change to the list patches it alone.
 templ noVideos(none bool) {
-	<p id="no-videos" hidden?={ !none }>No videos yet. Write a prompt, then generate one.</p>
+	<p id="no-videos" hidden?={ !none }>No videos yet. Enter a prompt, then generate one.</p>
 }
 
 // videoTile is one video with what made it. Carbon's line tabs, which its
@@ -136,7 +136,7 @@ templ videoMedia(p project.Project, v studio.Video) {
 		if v.Done {
 			<video src={ "/videos/" + v.VideoID } controls preload="metadata"></video>
 		} else if v.Failure != "" {
-			<cds-inline-notification kind="error" hide-close-button low-contrast title="Not generated" subtitle={ v.Failure }></cds-inline-notification>
+			<cds-inline-notification kind="error" hide-close-button low-contrast title="Could not generate the video" subtitle={ v.Failure }></cds-inline-notification>
 		} else {
 			<cds-inline-loading status="active">{ runningLabel(v.RunpodStatus) }</cds-inline-loading>
 		}

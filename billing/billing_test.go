@@ -59,9 +59,9 @@ func TestBalanceHandler(t *testing.T) {
 		{name: "5xx: Runpod's own failure", client: refusal(http.StatusServiceUnavailable),
 			want: []string{`kind="error"`, "Balance unavailable", "Runpod is having trouble"}},
 		{name: "another status is unexpected", client: refusal(http.StatusNotFound),
-			want: []string{`kind="error"`, "Balance unavailable", "unexpected answer"}},
+			want: []string{`kind="error"`, "Balance unavailable", "unexpected response"}},
 		{name: "a body that is not JSON is unexpected", client: func(t *testing.T) runpod.Client { return fakeRunpod(t, http.StatusOK, "not json") },
-			want: []string{`kind="error"`, "Balance unavailable", "unexpected answer"}},
+			want: []string{`kind="error"`, "Balance unavailable", "unexpected response"}},
 		{name: "no connection", client: unreachable,
 			want: []string{`kind="error"`, "Balance unavailable", "Could not reach Runpod"}},
 	}
