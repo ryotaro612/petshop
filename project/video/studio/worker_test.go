@@ -31,9 +31,9 @@ func TestWorkerRemovesImage(t *testing.T) {
 		status  string
 		removed bool
 	}{
-		// Runpod downloads the image when the job starts.
+		// A job in progress may not have downloaded its image yet.
 		{name: "queued job", status: `{"status": "IN_QUEUE"}`, removed: false},
-		{name: "started job", status: `{"status": "IN_PROGRESS"}`, removed: true},
+		{name: "started job", status: `{"status": "IN_PROGRESS"}`, removed: false},
 		{name: "failed job", status: `{"status": "FAILED", "error": "Invalid image URL"}`, removed: true},
 		{name: "job Runpod no longer keeps", status: "", removed: true},
 	}
@@ -85,5 +85,35 @@ func TestWorkerRemovesImageOfRefusedRequest(t *testing.T) {
 				t.Errorf("after a poll, the image of a request Runpod refused, %s, is in the bucket: %v, want %v", tt.name, lent, !tt.removed)
 			}
 		})
+	}
+}
+
+func TestWorkerRemovesImageOfCompletedJob(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	key := "videos/" + f.generated(t) + "/source"
+	f.runpod.Complete(0.3)
+
+	f.worker.Poll(t.Context())
+
+	if _, lent := f.lender.Lent(key); lent {
+		t.Errorf("after the job completed, the bucket still has %s", key)
+	}
+}
+
+func TestWorkerRemovesImageOnceItsURLExpired(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	key := "videos/" + f.generated(t) + "/source"
+	f.runpod.Answer(`{"status": "IN_QUEUE"}`)
+	// Runpod can no longer read it, whatever the job's state.
+	if _, err := f.db.Exec("UPDATE r2_objects SET created_at = datetime('now', '-2 hours')"); err != nil {
+		t.Fatal(err)
+	}
+
+	f.worker.Poll(t.Context())
+
+	if _, lent := f.lender.Lent(key); lent {
+		t.Errorf("two hours after it was lent, the bucket still has %s", key)
 	}
 }

@@ -41,7 +41,7 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 - **S3.2** A request is sent only when the user presses Generate, because each request is billed.
 - **S3.3** Expect about ten videos per project before one is good. The page lists the project's videos with their prompts so the user can play and compare them, and copy an earlier prompt, while writing the next one; the user can delete videos and select one for step 4.
 - **S3.4** Every video records the image it was generated from and shows it as a thumbnail on its tile, so the user can tell which image a prompt was tried on. Videos made from an earlier image stay listed after the selection changes; step 2 refuses to delete an image that videos were generated from, since they cost money to make again.
-- **S3.5** The image reaches Runpod as a time-limited presigned R2 URL, made by the app. The app records each file it puts in R2 and removes it once its job has left the queue, since Runpod has downloaded it by then.
+- **S3.5** The image reaches Runpod as a time-limited presigned R2 URL, made by the app. The app records each file it puts in R2 and removes it once its job has finished or its URL has expired, since a job that is still running may not have downloaded it yet.
 - **S3.6** The app picks a random seed for each request and records it; each video shows its seed, so the user can enter an earlier video's seed in the form, to vary the prompt while keeping a similar motion. Runpod's response does not report the seed, so the app must send it.
 - **S3.7** Generation runs in the background with visible progress; the user can keep working or leave the page, and the app collects the result after a restart.
 - **S3.8** No per-project cost total for now.

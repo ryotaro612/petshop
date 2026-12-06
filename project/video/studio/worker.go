@@ -13,8 +13,8 @@ import (
 
 // Worker collects the videos Runpod generates in the background, so the user
 // can leave the page, and resumes after a restart from the jobs in the
-// database (S3.7). It also removes the images lent to Runpod once Runpod has
-// read them.
+// database (S3.7). It also removes the images lent to Runpod once their jobs
+// have finished.
 type Worker struct {
 	videos Store
 	runpod runpod.Client
@@ -55,8 +55,8 @@ func (w Worker) Poll(ctx context.Context) {
 	w.removeRead(ctx)
 }
 
-// removeRead removes from the bucket each lent image Runpod has read. A
-// failed removal is logged and retried on the next poll.
+// removeRead removes from the bucket each lent image Runpod no longer
+// needs. A failed removal is logged and retried on the next poll.
 func (w Worker) removeRead(ctx context.Context) {
 	keys, err := w.videos.readKeys(ctx)
 	if err != nil {

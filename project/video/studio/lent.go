@@ -27,17 +27,16 @@ func (s Store) lending(ctx context.Context, key, id string) error {
 }
 
 // readKeys returns the keys of the lent files Runpod no longer needs: those
-// whose job has left the queue, so Runpod has downloaded the image, or has
-// failed, and those whose request was never stored, once their URL has
-// expired.
+// whose job has finished, with a video or without, and those whose URL has
+// expired, which also covers a request that was never stored. A job that
+// Runpod reports as in progress may not have downloaded its image yet, so
+// its file stays.
 func (s Store) readKeys(ctx context.Context) ([]string, error) {
 	var keys []string
 	err := s.db.SelectContext(ctx, &keys,
 		`SELECT o.object_key FROM r2_objects o
-		LEFT JOIN wan25_jobs w ON w.video_job_id = o.video_job_id
-		WHERE (w.video_job_id IS NOT NULL AND COALESCE(json_extract(w.response, '$.status'), '') <> 'IN_QUEUE')
-		OR EXISTS (SELECT 1 FROM finished_video_jobs f WHERE f.video_job_id = o.video_job_id)
-		OR (w.video_job_id IS NULL AND o.created_at <= datetime('now', ?))
+		WHERE EXISTS (SELECT 1 FROM finished_video_jobs f WHERE f.video_job_id = o.video_job_id)
+		OR o.created_at <= datetime('now', ?)
 		ORDER BY o.object_key`, fmt.Sprintf("-%d seconds", int(LendTTL.Seconds())))
 	return keys, s.logged(ctx, "list lent images", err)
 }
