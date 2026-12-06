@@ -83,7 +83,7 @@ templ draftSection(p project.Project, dr gallery.Draft, hasDraft bool, n notice)
 		</div>
 		if hasDraft && dr.Key != "" {
 			// Hidden with the preview it describes while the edits run.
-			<p class="image-key" data-show="$imageStatus != 'active'">
+			<p class="image-key cds--type-body-01" data-show="$imageStatus != 'active'">
 				<span class="image-key-swatch" style={ "background: " + dr.Key }></span>
 				Key color { dr.Key }
 			</p>
