@@ -1,0 +1,16 @@
+DROP TABLE failed_frame_extractions;
+DROP TABLE video_frames;
+DROP TABLE frame_sets;
+DROP TABLE frame_extractions;
+DROP TABLE r2_objects;
+DROP TABLE selected_videos;
+DROP TABLE videos;
+DROP TABLE finished_video_jobs;
+DROP TABLE wan25_jobs;
+DROP TABLE video_jobs;
+DROP TABLE video_models;
+DROP TABLE image_drafts;
+DROP TABLE image_uploads;
+DROP TABLE selected_images;
+DROP TABLE images;
+DROP TABLE projects;
