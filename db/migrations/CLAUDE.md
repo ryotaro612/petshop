@@ -3,7 +3,7 @@
 Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the ones that apply to this schema; the chapter name is in parentheses.
 
 - Comment each table and column inside `CREATE TABLE` with at most two lines, preferably one.
-- Never edit a migration that has been committed or applied; add a new numbered `up` and `down` pair, because databases that already ran the old file will not run it again. The user merged `0001` to `0004` into `0001_create_schema` once, on 2026-12-06, and set `schema_migrations.version` to 1 in the only database; that was their decision, not a precedent.
+- Never edit a migration that has been committed or applied; add a new numbered `up` and `down` pair, because databases that already ran the old file will not run it again. The user merged `0001` to `0004` into `0001_create_schema` once, on 2026-12-06, and set `schema_migrations.version` to 1 in the only database; that was their decision, not a precedent. On 2026-12-07 they allowed it once more, to rewrite step 4's tables in `0001` when the frames' files moved out of the database; the frame tables of the existing databases were rebuilt by hand.
 - Name a primary key after its table (`image_id`, not `id`), so joins and foreign keys read clearly (ID Required).
 - Generate keys in Go as UUIDv7 text, because SQLite has no UUID type and version 7's time order appends new rows to the primary-key index.
 - Declare a `FOREIGN KEY` for every reference to another table (Keyless Entry). SQLite enforces them only when each connection sets `PRAGMA foreign_keys = ON`, which `db.Open` does in its DSN; so a migration that drops a referenced table deletes or blocks its referencing rows.
@@ -16,7 +16,7 @@ Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the 
 - Store money as an integer of the smallest unit (for example micro-dollars for Runpod prices), not `REAL` (Rounding Errors).
 - Put a fixed set of allowed values in a lookup table referenced by a foreign key, not in a `CHECK (x IN (…))` list (31 Flavors). Exception: a value only one provider's model takes, such as WAN 2.5's resolutions, is a `CHECK` in that model's table (`wan25_jobs`), since no other table shares it.
 - Keep `video_jobs` and `videos` free of provider fields; a model's inputs, Runpod's job id and its raw answers, which carry the cost, go in the model's own table (`wan25_jobs`), so another provider adds a table instead of columns.
-- Store files such as images and videos in `BLOB` columns, not as paths to files elsewhere (Phantom Files).
+- Store files such as images and videos in `BLOB` columns, not as paths to files elsewhere (Phantom Files). Step 4's cut-out frames are not such files: they are a cache outside the database that ffmpeg remakes from the stored video in seconds, and no column holds their paths.
 - Make columns `NOT NULL` unless a missing value is meaningful; never use a sentinel such as `''` or `-1` for "unknown" (Fear of the Unknown).
 - Add an index only for a query that needs it, and name the query in a comment (Index Shotgun).
 - For tree-shaped data such as edit history, choose closure table or path enumeration over a bare `parent_id` when the tree must be queried by depth (Naive Trees).

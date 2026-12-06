@@ -2,6 +2,7 @@ package reel
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -31,6 +32,8 @@ type fixture struct {
 	tools Tools
 	// runs counts ffmpeg's runs that write every frame, one line each.
 	runs string
+	// dir is the folder the store keeps the frames' files in.
+	dir string
 }
 
 // frameCount is how many frames the fake ffmpeg writes.
@@ -65,7 +68,8 @@ func newFixture(t *testing.T) fixture {
 		FFprobe: script(t, `echo "8,6,24/1"`),
 		FFmpeg:  fakeFFmpeg(t, keyed(t, color.NRGBA{0, 255, 0, 255}), runs),
 	}
-	return fixture{store: NewStore(db, logger), db: db, projectID: p.ProjectID, tools: tools, runs: runs}
+	dir := filepath.Join(t.TempDir(), "cache")
+	return fixture{store: NewStore(db, logger, dir), db: db, projectID: p.ProjectID, tools: tools, runs: runs, dir: dir}
 }
 
 // script is an executable bash script with body.
@@ -121,7 +125,7 @@ func keyed(t *testing.T, background color.NRGBA) []byte {
 
 // extractor returns an Extractor on the fixture's database with tools.
 func (f fixture) extractor(tools Tools) Extractor {
-	return NewExtractor(f.db, slog.New(slog.DiscardHandler), tools)
+	return NewExtractor(f.db, slog.New(slog.DiscardHandler), tools, f.dir)
 }
 
 // failing is a command that fails.
@@ -154,12 +158,16 @@ func (f fixture) frames(t *testing.T, boxes ...image.Rectangle) {
 	if err := f.store.Request(ctx, videoID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.describe(ctx, videoID, len(boxes), 24, image.Pt(8, 6)); err != nil {
+	frames := filepath.Join(f.dir, videoID)
+	if err := os.MkdirAll(frames, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for i, box := range boxes {
-		if err := f.store.add(ctx, videoID, i, character(t, box), box); err != nil {
+		if err := os.WriteFile(filepath.Join(frames, fmt.Sprintf("%05d.png", i+1)), character(t, box), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := f.store.record(ctx, videoID, 24, image.Pt(8, 6), boxes); err != nil {
+		t.Fatal(err)
 	}
 }

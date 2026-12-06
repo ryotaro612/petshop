@@ -196,8 +196,9 @@ func (s Step) NewDownloadHandler() http.Handler {
 }
 
 // NewFrameHandler serves a video's cut-out frame at /frames/{video}/{index},
-// counted from 0. A frame never changes, so the browser may keep it, which
-// lets the preview loop without asking again.
+// counted from 0. The page asks with the frames' version in the query, and
+// a version's frame never changes, so the browser may keep it, which lets
+// the preview loop without asking again.
 func NewFrameHandler(frames reel.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		index, err := strconv.Atoi(r.PathValue("index"))

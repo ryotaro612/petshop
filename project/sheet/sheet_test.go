@@ -2,14 +2,19 @@ package sheet
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/ryotaro612/petshop/db/dbtest"
@@ -26,6 +31,8 @@ type app struct {
 	sut       http.Handler
 	db        *sqlx.DB
 	projectID string
+	// frameDir is the folder the frames' files are kept in.
+	frameDir string
 }
 
 func newApp(t *testing.T) app {
@@ -37,7 +44,8 @@ func newApp(t *testing.T) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	frames := reel.NewStore(db, logger)
+	frameDir := t.TempDir()
+	frames := reel.NewStore(db, logger, frameDir)
 	step := New(projects, frames)
 	mux := http.NewServeMux()
 	mux.Handle("GET /projects/{id}/sheet", step.NewPageHandler())
@@ -46,7 +54,7 @@ func newApp(t *testing.T) app {
 	mux.Handle("GET /projects/{id}/sheet/layout", step.NewLayoutHandler())
 	mux.Handle("GET /projects/{id}/sheet.png", step.NewDownloadHandler())
 	mux.Handle("GET /frames/{video}/{index}", NewFrameHandler(frames))
-	return app{sut: mux, db: db, projectID: p.ProjectID}
+	return app{sut: mux, db: db, projectID: p.ProjectID, frameDir: frameDir}
 }
 
 // exec runs each query, with the project's id as $1 where it is used.
@@ -89,17 +97,24 @@ func frame(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-// cutOut stores done of the selected video's four frames, as the Extractor
-// does while it works.
-func (a app) cutOut(t *testing.T, done int) {
+// cutOut puts the selected video's four frames in the cache and records
+// them, as the Extractor does.
+func (a app) cutOut(t *testing.T) {
 	t.Helper()
 	a.selectVideo(t)
 	a.exec(t,
 		"INSERT INTO frame_extractions (video_id) VALUES ('"+videoID+"')",
-		"INSERT INTO frame_sets (video_id, frame_count, frames_per_second, width, height) VALUES ('"+videoID+"', 4, 24, 8, 6)",
+		"INSERT INTO frame_sets (video_id, frames_per_second, width, height) VALUES ('"+videoID+"', 24, 8, 6)",
 	)
-	for i := range done {
-		if _, err := a.db.Exec("INSERT INTO video_frames VALUES (?, ?, ?, 3, 2, 4, 3)", videoID, i, frame(t)); err != nil {
+	dir := filepath.Join(a.frameDir, videoID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 4 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%05d.png", i+1)), frame(t), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.db.Exec("INSERT INTO video_frames VALUES (?, ?, 3, 2, 4, 3)", videoID, i); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -152,20 +167,21 @@ func TestPageStartsCuttingOut(t *testing.T) {
 func TestProgress(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 1)
+	a.selectVideo(t)
+	a.exec(t, "INSERT INTO frame_extractions (video_id) VALUES ('"+videoID+"')")
 	target := Path(a.projectID) + "/progress"
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	if want := "Frame 1 of 4"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
-		t.Errorf("GET %s with 1 of 4 frames: body = %s, want %q and another poll", target, body, want)
+	if want := "Extracting the frames from the video"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
+		t.Errorf("GET %s while the frames are cut out: body = %s, want %q and another poll", target, body, want)
 	}
 }
 
 func TestProgressWhenDone(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	target := Path(a.projectID) + "/progress"
 
 	body := a.do(t, http.MethodGet, target).Body.String()
@@ -185,8 +201,11 @@ func TestProgressWhenDone(t *testing.T) {
 func TestFailureAndRetry(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 1)
-	a.exec(t, "INSERT INTO failed_frame_extractions (video_id) VALUES ('"+videoID+"')")
+	a.selectVideo(t)
+	a.exec(t,
+		"INSERT INTO frame_extractions (video_id) VALUES ('"+videoID+"')",
+		"INSERT INTO failed_frame_extractions (video_id) VALUES ('"+videoID+"')",
+	)
 	failed := a.do(t, http.MethodGet, Path(a.projectID)).Body.String()
 	target := Path(a.projectID) + "/retry"
 
@@ -195,7 +214,7 @@ func TestFailureAndRetry(t *testing.T) {
 	if !strings.Contains(failed, "flat chroma key color") || !strings.Contains(failed, "Try again") {
 		t.Errorf("GET %s after a failure should show why and offer Try again:\n%s", Path(a.projectID), failed)
 	}
-	if want := "Frame 1 of 4"; !strings.Contains(body, want) {
+	if want := "Extracting the frames from the video"; !strings.Contains(body, want) {
 		t.Errorf("POST %s: body = %s, want the extraction running again, %q", target, body, want)
 	}
 }
@@ -203,7 +222,7 @@ func TestFailureAndRetry(t *testing.T) {
 func TestLayout(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	// Datastar sends the signals of a GET in the datastar query value.
 	target := Path(a.projectID) + `/layout?datastar=%7B%22first%22%3A2%2C%22last%22%3A3%7D`
 
@@ -219,7 +238,7 @@ func TestLayout(t *testing.T) {
 func TestLayoutPingPong(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	// {"first":1,"last":4,"pingPong":true}
 	target := Path(a.projectID) + `/layout?datastar=%7B%22first%22%3A1%2C%22last%22%3A4%2C%22pingPong%22%3Atrue%7D`
 
@@ -235,7 +254,7 @@ func TestLayoutPingPong(t *testing.T) {
 func TestDownloadPingPong(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	target := Path(a.projectID) + ".png?first=1&last=4&pingPong=true"
 
 	rec := a.do(t, http.MethodGet, target)
@@ -253,7 +272,7 @@ func TestDownloadPingPong(t *testing.T) {
 func TestDownload(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	target := Path(a.projectID) + ".png?first=2&last=3"
 
 	rec := a.do(t, http.MethodGet, target)
@@ -275,7 +294,7 @@ func TestDownload(t *testing.T) {
 func TestDownloadOutOfRange(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	tests := []struct {
 		name  string
 		query string
@@ -298,10 +317,29 @@ func TestDownloadOutOfRange(t *testing.T) {
 	}
 }
 
+func TestFrameURLsChangeWhenFramesAreMadeAgain(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.cutOut(t)
+	first := a.do(t, http.MethodGet, Path(a.projectID)).Body.String()
+	// The frames are made again later, as after the cache was cleared.
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(a.frameDir, videoID), later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	second := a.do(t, http.MethodGet, Path(a.projectID)).Body.String()
+
+	url := regexp.MustCompile(`/frames/` + videoID + `/0\?v=\d+`)
+	if got, was := url.FindString(second), url.FindString(first); got == "" || got == was {
+		t.Errorf("GET %s after the frames were made again links frame 0 as %q, before as %q; want a new URL, since the browser keeps the old one's image", Path(a.projectID), got, was)
+	}
+}
+
 func TestFrame(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	target := "/frames/" + videoID + "/3"
 
 	rec := a.do(t, http.MethodGet, target)
@@ -314,7 +352,7 @@ func TestFrame(t *testing.T) {
 func TestFrameNotFound(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	a.cutOut(t, 4)
+	a.cutOut(t)
 	target := "/frames/" + videoID + "/4"
 
 	rec := a.do(t, http.MethodGet, target)

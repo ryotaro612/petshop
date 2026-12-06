@@ -20,7 +20,7 @@ func TestNewMux(t *testing.T) {
 	client := runpod.New("test-key", fake.Client())
 	client.BaseURL = fake.URL
 	client.PublicURL = fake.URL
-	sut := NewMux(client, videotest.NewLender("https://r2.example"), dbtest.Open(t), slog.New(slog.DiscardHandler), "rembg")
+	sut := NewMux(client, videotest.NewLender("https://r2.example"), dbtest.Open(t), slog.New(slog.DiscardHandler), "rembg", t.TempDir())
 
 	tests := []struct {
 		name            string

@@ -26,8 +26,9 @@ import (
 // handler. client calls Runpod's API (tests point it at a fake server),
 // lender lends step 3's source images to Runpod, db stores the projects and
 // their images and videos, logger records their failures, and rembgPath is
-// the rembg command that makes images transparent.
-func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slog.Logger, rembgPath string) http.Handler {
+// the rembg command that makes images transparent; frameDir is the folder
+// step 4 keeps the frames' files in.
+func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slog.Logger, rembgPath, frameDir string) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -58,7 +59,7 @@ func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slo
 	mux.Handle("POST /projects/{id}/videos/{video}/select", videos.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/videos/{video}", videos.NewDeleteHandler())
 	mux.Handle("GET /videos/{video}", video.NewVideoHandler(videoStore))
-	frames := reel.NewStore(db, logger)
+	frames := reel.NewStore(db, logger, frameDir)
 	sheets := sheet.New(projects, frames)
 	mux.Handle("GET /projects/{id}/sheet", sheets.NewPageHandler())
 	mux.Handle("GET /projects/{id}/sheet/progress", sheets.NewProgressHandler())

@@ -2,6 +2,11 @@
 // of a project's selected video with the character cut out, the worker that
 // makes them with ffmpeg, and the sprite sheet laid out from a
 // range of them. Package sheet serves it over HTTP.
+//
+// The frames' PNG files are a cache in a folder outside the database, about
+// 40 MB for a 3-second video: ffmpeg remakes them from the stored video in
+// seconds, so the database keeps only what a sheet's layout needs, each
+// frame's character box.
 package reel
 
 import (
@@ -22,11 +27,16 @@ var ErrNotFound = errors.New("not found")
 type Store struct {
 	db     *sqlx.DB
 	logger *slog.Logger
+	// dir is the cache folder: a video's frames are dir/<video id>/00001.png
+	// and so on, numbered from 1 as ffmpeg writes them.
+	dir string
 }
 
-// NewStore returns a Store on db, whose migrations created the frame tables.
-func NewStore(db *sqlx.DB, logger *slog.Logger) Store {
-	return Store{db: db, logger: logger}
+// NewStore returns a Store on db, whose migrations created the frame tables,
+// that keeps the frames' files in dir, which it creates when needed. The
+// files may be deleted at any time; opening step 4 makes them again.
+func NewStore(db *sqlx.DB, logger *slog.Logger, dir string) Store {
+	return Store{db: db, logger: logger, dir: dir}
 }
 
 // found returns ErrNotFound for a missing row, and otherwise err, logged as

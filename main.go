@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -73,8 +74,10 @@ func main() {
 	// starts; the next start resumes the jobs still running.
 	go studio.NewWorker(db, logger, client, lender, c.FFmpegPath).Run(signaled, videoPollInterval)
 	// Step 4's frames are cut out in the background too, one video at a time.
-	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath}).Run(signaled, framePollInterval)
-	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath)}
+	// Their files are a cache the system may clear: step 4 makes them again.
+	frameDir := filepath.Join(os.TempDir(), "petshop-frames")
+	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath}, frameDir).Run(signaled, framePollInterval)
+	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath, frameDir)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)

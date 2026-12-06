@@ -39,9 +39,10 @@ type Extractor struct {
 }
 
 // NewExtractor returns an Extractor that works on the videos in db with
-// tools.
-func NewExtractor(db *sqlx.DB, logger *slog.Logger, tools Tools) Extractor {
-	return Extractor{frames: NewStore(db, logger), tools: tools, logger: logger}
+// tools and keeps their frames' files in dir, the folder the Store that
+// serves them reads.
+func NewExtractor(db *sqlx.DB, logger *slog.Logger, tools Tools, dir string) Extractor {
+	return Extractor{frames: NewStore(db, logger, dir), tools: tools, logger: logger}
 }
 
 // Run looks for requested videos every interval until ctx is canceled.
@@ -75,13 +76,18 @@ func (e Extractor) Poll(ctx context.Context) {
 }
 
 // extract takes the video's frames out with ffmpeg, which makes the chroma
-// key background of step 2 transparent (S4.2), and stores them.
+// key background of step 2 transparent (S4.2), and keeps them in the cache.
 func (e Extractor) extract(ctx context.Context, videoID string) error {
 	video, err := e.frames.video(ctx, videoID)
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "petshop-frames-")
+	// Inside the cache folder, so moving the frames into the cache is a
+	// rename on one file system.
+	if err := os.MkdirAll(e.frames.dir, 0o700); err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp(e.frames.dir, "extracting-")
 	if err != nil {
 		return err
 	}
@@ -119,24 +125,23 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 	if err != nil || len(names) == 0 {
 		return fmt.Errorf("ffmpeg wrote no frames: %v", err)
 	}
-	if err := e.frames.describe(ctx, videoID, len(names), fps, size); err != nil {
-		return err
-	}
-	for _, name := range names {
+	boxes := make([]image.Rectangle, len(names))
+	for i, name := range names {
 		data, err := os.ReadFile(filepath.Join(out, name))
 		if err != nil {
 			return err
 		}
-		box, err := opaque(data)
-		if err != nil {
+		if boxes[i], err = opaque(data); err != nil {
 			return fmt.Errorf("ffmpeg wrote a frame that is not a PNG: %w", err)
 		}
-		// A frame stored by an attempt that stopped halfway is kept.
-		if err := e.frames.add(ctx, videoID, index(name), data, box); err != nil {
-			return err
-		}
 	}
-	return nil
+	// The files go into the cache before the database says they are there,
+	// so a frame the database knows always has its file, unless the cache
+	// was cleared since.
+	if err := e.frames.keep(ctx, videoID, out); err != nil {
+		return err
+	}
+	return e.frames.record(ctx, videoID, fps, size, boxes)
 }
 
 // keyFilter is the ffmpeg filter that makes key transparent. The similarity
@@ -245,12 +250,6 @@ func pngs(dir string) ([]string, error) {
 	}
 	sort.Strings(names)
 	return names, nil
-}
-
-// index is the frame index, from 0, of a file ffmpeg numbered from 00001.
-func index(name string) int {
-	n, _ := strconv.Atoi(strings.TrimSuffix(name, ".png"))
-	return n - 1
 }
 
 // opaque returns the smallest rectangle that holds every pixel of the PNG

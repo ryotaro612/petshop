@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -139,5 +140,46 @@ func TestExtractorNeedsAChromaKeyBackground(t *testing.T) {
 				t.Errorf("Progress of a video on a %s background = %+v, want it marked as failed", tt.name, got)
 			}
 		})
+	}
+}
+
+func TestRequestMakesFramesAgainOnceTheCacheIsCleared(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	if err := f.store.Request(t.Context(), videoID); err != nil {
+		t.Fatal(err)
+	}
+	sut := f.extractor(f.tools)
+	sut.Poll(t.Context())
+	// The system clears the cache, here one frame of it.
+	if err := os.Remove(filepath.Join(f.dir, videoID, "00002.png")); err != nil {
+		t.Fatal(err)
+	}
+
+	err := f.store.Request(t.Context(), videoID)
+
+	if got, _ := f.store.Progress(t.Context(), videoID); err != nil || got.Done() || got.Failed {
+		t.Fatalf("Progress after Request without the cached frames = %+v, %v; want the frames not done, to be made again", got, err)
+	}
+	sut.Poll(t.Context())
+	frame, err := f.store.Frame(t.Context(), videoID, 1)
+	if got, _ := f.store.Progress(t.Context(), videoID); !got.Done() || err != nil || !bytes.Equal(frame, character(t, image.Rect(2, 1, 5, 4))) {
+		t.Errorf("after the next Poll, Progress = %+v and Frame(1) = %d bytes, %v; want every frame made again", got, len(frame), err)
+	}
+}
+
+func TestFrameStaysInsideTheCache(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.frames(t, image.Rect(2, 1, 5, 4))
+	// A PNG beside the cache folder, where "../00001.png" would lead.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(f.dir), "00001.png"), character(t, image.Rect(0, 0, 1, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := f.store.Frame(t.Context(), "..", 0)
+
+	if err == nil {
+		t.Errorf(`Frame("..", 0) = %d bytes, want an error for a file outside the cache`, len(data))
 	}
 }
