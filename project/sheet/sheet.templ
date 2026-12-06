@@ -36,11 +36,11 @@ templ workSection(p project.Project, w work) {
 			<p>Select a video in step 3 to make a sprite sheet from it.</p>
 		} else if w.progress.Failed {
 			// The log has the cause; the page names what to check.
-			<cds-inline-notification kind="error" hide-close-button title="Could not cut out the frames" subtitle="Check that ffmpeg and rembg are installed (make dev sets rembg up) and the app's log, then try again."></cds-inline-notification>
+			<cds-inline-notification kind="error" hide-close-button title="Could not prepare the frames" subtitle="Check that ffmpeg and rembg are installed (make dev installs rembg) and look at the app's log, then try again."></cds-inline-notification>
 			<cds-button kind="primary" data-on:click={ "@post('" + Path(p.ProjectID) + "/retry')" }>Try again</cds-button>
 		} else if !w.progress.Done() {
 			<cds-inline-loading status="active">{ progressLabel(w.progress) }</cds-inline-loading>
-			<p class="cds--type-helper-text-01">Cutting out a frame takes about 6 seconds. You can leave this page; the work continues.</p>
+			<p class="cds--type-helper-text-01">Each frame takes about 6 seconds. You can leave this page; the work continues in the background.</p>
 		} else {
 			@editor(p, w)
 		}
@@ -48,27 +48,27 @@ templ workSection(p project.Project, w work) {
 }
 
 // editor chooses a range of the cut-out frames and previews it. The range
-// lives in the $first and $last signals, counted from 1, and $mirrored says
+// lives in the $first and $last signals, counted from 1, and $pingPong says
 // whether it plays forward and then backward, so the loop follows the slider
 // and the checkbox at once in the browser; the sheet's numbers are asked for
 // once the slider rests. $_tick, which stays in the browser, is the loop's
 // position in the cells the sheet will have: it counts up to the last frame
-// and, when mirrored, on through the frames between the ends, backward.
+// and, when ping-pong, on through the frames between the ends, backward.
 templ editor(p project.Project, w work) {
 	<div
 		class="sheet-editor"
-		data-signals={ fmt.Sprintf("{first: 1, last: %d, mirrored: false, frame: 1, _tick: 0}", w.progress.FrameCount) }
+		data-signals={ fmt.Sprintf("{first: 1, last: %d, pingPong: false, frame: 1, _tick: 0}", w.progress.FrameCount) }
 		{ templ.Attributes{"data-on-interval__duration." + strconv.Itoa(frameMillis(w.progress)) + "ms": loopStep}... }
 	>
 		// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 		<cds-tile class="input-panel sheet-range-panel">
-			<h2 class="cds--type-heading-03">Frames</h2>
+			<h2 class="cds--type-heading-03">Sprite sheet</h2>
 			// Carbon's slider with a second handle: one for the first frame, one
 			// for the last. Its event carries only the handle that moved, so both
 			// values are read from the element.
 			<cds-slider
 				id="sheet-range"
-				label-text="First and last frame"
+				label-text="Frame range"
 				min="1"
 				max={ strconv.Itoa(w.progress.FrameCount) }
 				step="1"
@@ -84,15 +84,16 @@ templ editor(p project.Project, w work) {
 			// A player that plays a sheet's cells in order loops without a jump
 			// when the sheet holds the range forward and then backward.
 			<cds-checkbox
-				id="sheet-mirrored"
-				data-on:cds-checkbox-changed={ "$mirrored = el.checked; @get('" + Path(p.ProjectID) + "/layout')" }
-			>Play forward, then backward</cds-checkbox>
+				id="sheet-ping-pong"
+				data-on:cds-checkbox-changed={ "$pingPong = el.checked; @get('" + Path(p.ProjectID) + "/layout')" }
+				helper-text="Plays the frames forward, then backward"
+			>Ping-pong loop</cds-checkbox>
 			// The loop is the result and the only preview (S4.5): whether the
 			// last frame flows into the first shows as it repeats. It keeps the
 			// video's shape, which the stylesheet reads from the two numbers.
 			<figure class="sheet-figure" style={ fmt.Sprintf("--frame-width: %d; --frame-height: %d", w.progress.Width, w.progress.Height) }>
-				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ($mirrored ? ', forward then backward' : '')">Loop</figcaption>
-				<img class="sheet-frame" alt="The chosen frames, repeating" { framePath(w.videoID, "$frame")... }/>
+				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ($pingPong ? ', ping-pong' : '')">Loop</figcaption>
+				<img class="sheet-frame" alt="Looping preview of the selected frames" { framePath(w.videoID, "$frame")... }/>
 			</figure>
 			@sheetNumbers(w.sheet)
 			<div class="sheet-actions">
@@ -100,7 +101,7 @@ templ editor(p project.Project, w work) {
 				<cds-button
 					kind="primary"
 					href={ templ.URL(downloadURL(p, 1, w.progress.FrameCount)) }
-					data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last + '&mirrored=' + $mirrored" }
+					data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last + '&pingPong=' + $pingPong" }
 				>Download PNG</cds-button>
 			</div>
 		</cds-tile>
@@ -131,9 +132,9 @@ templ sheetNumbers(l reel.Layout) {
 // progressLabel says how far the frames are.
 func progressLabel(p reel.Progress) string {
 	if p.FrameCount == 0 {
-		return "Taking the frames out of the video…"
+		return "Extracting the frames from the video…"
 	}
-	return fmt.Sprintf("Cutting out the frames: %d of %d", p.CutOut, p.FrameCount)
+	return fmt.Sprintf("Removing the background: frame %d of %d", p.CutOut, p.FrameCount)
 }
 
 // frameMillis is how long the loop shows each frame, from the video's own
@@ -143,9 +144,9 @@ func frameMillis(p reel.Progress) int {
 }
 
 // loopStep moves the loop on by one cell. With d frames after the first, a
-// plain loop has d + 1 cells and a mirrored one 2d: forward to the last
+// plain loop has d + 1 cells and a ping-pong one 2d: forward to the last
 // frame, then backward to the one after the first.
-const loopStep = "$_tick = ($_tick + 1) % ($mirrored && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
+const loopStep = "$_tick = ($_tick + 1) % ($pingPong && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
 	"$frame = $first + ($_tick <= $last - $first ? $_tick : 2 * ($last - $first) - $_tick)"
 
 // frameURL is the video's cut-out frame at index, from 0.
@@ -175,10 +176,10 @@ func fileName(name string) string {
 	return url.PathEscape(name) + ".png"
 }
 
-// mirroredNote says that the sheet holds the range in both directions.
-func mirroredNote(l reel.Layout) string {
-	if l.Mirrored {
-		return ", forward then backward"
+// pingPongNote says that the sheet holds the range in both directions.
+func pingPongNote(l reel.Layout) string {
+	if l.PingPong {
+		return ", ping-pong"
 	}
 	return ""
 }
@@ -191,7 +192,7 @@ type number struct {
 // numbers are the sheet's frame count, cell size, grid and size (S4.7).
 func numbers(l reel.Layout) []number {
 	return []number{
-		{"Frames", fmt.Sprintf("%d (%d to %d%s)", l.Count(), l.First+1, l.Last+1, mirroredNote(l))},
+		{"Frames", fmt.Sprintf("%d (%d to %d%s)", l.Count(), l.First+1, l.Last+1, pingPongNote(l))},
 		{"Cell", fmt.Sprintf("%d × %d px", l.Cell().X, l.Cell().Y)},
 		{"Grid", fmt.Sprintf("%d columns × %d rows", l.Columns, l.Rows)},
 		{"Sheet", fmt.Sprintf("%d × %d px", l.Size().X, l.Size().Y)},

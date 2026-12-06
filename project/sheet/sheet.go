@@ -128,12 +128,12 @@ func (s Step) NewRetryHandler() http.Handler {
 type frameRange struct {
 	First int `json:"first"`
 	Last  int `json:"last"`
-	// Mirrored is the "Play forward, then backward" checkbox.
-	Mirrored bool `json:"mirrored"`
+	// PingPong is the "Ping-pong loop" checkbox.
+	PingPong bool `json:"pingPong"`
 }
 
 // NewLayoutHandler shows the numbers of the sheet of the frames in the
-// $first to $last signals, mirrored when $mirrored is set (S4.7).
+// $first to $last signals, as a ping-pong loop when $pingPong is set (S4.7).
 func (s Step) NewLayoutHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var chosen frameRange
@@ -148,7 +148,7 @@ func (s Step) NewLayoutHandler() http.Handler {
 		videoID, err := s.frames.SelectedVideo(r.Context(), p.ProjectID)
 		var sheet reel.Layout
 		if err == nil {
-			sheet, err = s.frames.Layout(r.Context(), videoID, chosen.First-1, chosen.Last-1, chosen.Mirrored)
+			sheet, err = s.frames.Layout(r.Context(), videoID, chosen.First-1, chosen.Last-1, chosen.PingPong)
 		}
 		switch {
 		case errors.Is(err, reel.ErrNotFound), errors.Is(err, reel.ErrRange):
@@ -163,7 +163,7 @@ func (s Step) NewLayoutHandler() http.Handler {
 
 // NewDownloadHandler builds the sprite sheet of the frames from the first to
 // the last query value, counted from 1, forward and then backward when
-// mirrored is "true", and sends it as a PNG file named after the project
+// pingPong is "true", and sends it as a PNG file named after the project
 // (S4.8). Sheets are not stored.
 func (s Step) NewDownloadHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +180,7 @@ func (s Step) NewDownloadHandler() http.Handler {
 		videoID, err := s.frames.SelectedVideo(r.Context(), p.ProjectID)
 		var data []byte
 		if err == nil {
-			data, err = s.frames.Sheet(r.Context(), videoID, first-1, last-1, r.URL.Query().Get("mirrored") == "true")
+			data, err = s.frames.Sheet(r.Context(), videoID, first-1, last-1, r.URL.Query().Get("pingPong") == "true")
 		}
 		switch {
 		case errors.Is(err, reel.ErrNotFound), errors.Is(err, reel.ErrRange):

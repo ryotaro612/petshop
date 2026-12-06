@@ -142,7 +142,7 @@ func TestPageStartsCuttingOut(t *testing.T) {
 	if !requested {
 		t.Errorf("GET %s did not ask for the selected video's frames", Path(a.projectID))
 	}
-	for _, want := range []string{"Taking the frames out of the video", "data-on-interval", Path(a.projectID) + "/progress"} {
+	for _, want := range []string{"Extracting the frames from the video", "data-on-interval", Path(a.projectID) + "/progress"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s with a selected video: body is missing %q", Path(a.projectID), want)
 		}
@@ -157,7 +157,7 @@ func TestProgress(t *testing.T) {
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	if want := "Cutting out the frames: 1 of 4"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
+	if want := "Removing the background: frame 1 of 4"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
 		t.Errorf("GET %s with 1 of 4 frames: body = %s, want %q and another poll", target, body, want)
 	}
 }
@@ -195,7 +195,7 @@ func TestFailureAndRetry(t *testing.T) {
 	if !strings.Contains(failed, "Check that ffmpeg and rembg are installed") || !strings.Contains(failed, "Try again") {
 		t.Errorf("GET %s after a failure should show why and offer Try again:\n%s", Path(a.projectID), failed)
 	}
-	if want := "Cutting out the frames: 1 of 4"; !strings.Contains(body, want) {
+	if want := "Removing the background: frame 1 of 4"; !strings.Contains(body, want) {
 		t.Errorf("POST %s: body = %s, want the extraction running again, %q", target, body, want)
 	}
 }
@@ -216,27 +216,27 @@ func TestLayout(t *testing.T) {
 	}
 }
 
-func TestLayoutMirrored(t *testing.T) {
+func TestLayoutPingPong(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	a.cutOut(t, 4)
-	// {"first":1,"last":4,"mirrored":true}
-	target := Path(a.projectID) + `/layout?datastar=%7B%22first%22%3A1%2C%22last%22%3A4%2C%22mirrored%22%3Atrue%7D`
+	// {"first":1,"last":4,"pingPong":true}
+	target := Path(a.projectID) + `/layout?datastar=%7B%22first%22%3A1%2C%22last%22%3A4%2C%22pingPong%22%3Atrue%7D`
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	for _, want := range []string{"6 (1 to 4, forward then backward)", "3 columns × 2 rows", "24 × 12 px"} {
+	for _, want := range []string{"6 (1 to 4, ping-pong)", "3 columns × 2 rows", "24 × 12 px"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s: body is missing %q:\n%s", target, want, body)
 		}
 	}
 }
 
-func TestDownloadMirrored(t *testing.T) {
+func TestDownloadPingPong(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	a.cutOut(t, 4)
-	target := Path(a.projectID) + ".png?first=1&last=4&mirrored=true"
+	target := Path(a.projectID) + ".png?first=1&last=4&pingPong=true"
 
 	rec := a.do(t, http.MethodGet, target)
 

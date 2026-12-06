@@ -100,7 +100,7 @@ func TestSheet(t *testing.T) {
 	}
 }
 
-func TestLayoutMirrored(t *testing.T) {
+func TestLayoutPingPong(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.frames(t, image.Rect(1, 2, 2, 3), image.Rect(2, 2, 3, 3), image.Rect(3, 2, 4, 3), image.Rect(4, 2, 5, 3))
@@ -122,17 +122,17 @@ func TestLayoutMirrored(t *testing.T) {
 			got, err := f.store.Layout(t.Context(), videoID, tt.first, tt.last, true)
 
 			if err != nil {
-				t.Fatalf("Layout(%d, %d, mirrored) = %v, want no error", tt.first, tt.last, err)
+				t.Fatalf("Layout(%d, %d, ping-pong) = %v, want no error", tt.first, tt.last, err)
 			}
 			if got.Count() != tt.count || got.Columns != tt.columns || got.Rows != tt.rows {
-				t.Errorf("Layout(%d, %d, mirrored) = %d cells in %d columns x %d rows; want %d in %d x %d",
+				t.Errorf("Layout(%d, %d, ping-pong) = %d cells in %d columns x %d rows; want %d in %d x %d",
 					tt.first, tt.last, got.Count(), got.Columns, got.Rows, tt.count, tt.columns, tt.rows)
 			}
 		})
 	}
 }
 
-func TestSheetMirrored(t *testing.T) {
+func TestSheetPingPong(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	// The character moves right: x 1, 2, 3. The cell is the whole 8x6 frame,
@@ -142,20 +142,20 @@ func TestSheetMirrored(t *testing.T) {
 	data, err := f.store.Sheet(t.Context(), videoID, 0, 2, true)
 
 	if err != nil {
-		t.Fatalf("Sheet(0, 2, mirrored) = %v, want no error", err)
+		t.Fatalf("Sheet(0, 2, ping-pong) = %v, want no error", err)
 	}
 	sheet, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
-		t.Fatalf("Sheet(0, 2, mirrored) is not a PNG: %v", err)
+		t.Fatalf("Sheet(0, 2, ping-pong) is not a PNG: %v", err)
 	}
 	if got := sheet.Bounds().Size(); got != image.Pt(16, 12) {
-		t.Fatalf("Sheet(0, 2, mirrored) is %v, want four 8x6 cells in a 2x2 grid, 16x12", got)
+		t.Fatalf("Sheet(0, 2, ping-pong) is %v, want four 8x6 cells in a 2x2 grid, 16x12", got)
 	}
 	red := color.NRGBA{255, 0, 0, 255}
 	// The character of frames 0, 1, 2 and 1, each in its cell.
 	for _, at := range []image.Point{{1, 2}, {8 + 2, 2}, {3, 6 + 2}, {8 + 2, 6 + 2}} {
 		if got := color.NRGBAModel.Convert(sheet.At(at.X, at.Y)); got != red {
-			t.Errorf("Sheet(0, 2, mirrored) pixel %v = %v, want the character's red", at, got)
+			t.Errorf("Sheet(0, 2, ping-pong) pixel %v = %v, want the character's red", at, got)
 		}
 	}
 }

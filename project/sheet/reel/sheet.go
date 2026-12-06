@@ -22,10 +22,10 @@ var ErrRange = errors.New("frame range out of bounds")
 type Layout struct {
 	// First and Last are the range's frame indexes, from 0, both included.
 	First, Last int
-	// Mirrored puts the range in the sheet forward and then backward, so a
+	// PingPong puts the range in the sheet forward and then backward, so a
 	// player that only plays a sheet's cells in order shows a loop without
 	// a jump. The two end frames are not repeated.
-	Mirrored bool
+	PingPong bool
 	// Crop is the part of every frame that a cell shows: the smallest
 	// rectangle that holds the character in every frame of the range, plus
 	// the margin, within the frame.
@@ -37,7 +37,7 @@ type Layout struct {
 }
 
 // Count is the number of cells: the range's frames, and the frames between
-// its ends once more when it is mirrored.
+// its ends once more when it is a ping-pong loop.
 func (l Layout) Count() int { return len(l.frames()) }
 
 // frames are the frame indexes of the cells, in order.
@@ -46,7 +46,7 @@ func (l Layout) frames() []int {
 	for i := l.First; i <= l.Last; i++ {
 		frames = append(frames, i)
 	}
-	if l.Mirrored {
+	if l.PingPong {
 		for i := l.Last - 1; i > l.First; i-- {
 			frames = append(frames, i)
 		}
@@ -63,10 +63,10 @@ func (l Layout) Size() image.Point {
 }
 
 // Layout returns how the video's frames from first to last are laid out,
-// forward and then backward when mirrored, or ErrRange when the video's
+// forward and then backward when ping-pong, or ErrRange when the video's
 // frames do not cover that range. It reads the boxes measured when the
 // frames were stored, so it decodes nothing.
-func (s Store) Layout(ctx context.Context, videoID string, first, last int, mirrored bool) (Layout, error) {
+func (s Store) Layout(ctx context.Context, videoID string, first, last int, pingPong bool) (Layout, error) {
 	var got struct {
 		Count  int `db:"frames"`
 		Left   int `db:"box_left"`
@@ -97,7 +97,7 @@ func (s Store) Layout(ctx context.Context, videoID string, first, last int, mirr
 		// Nothing but transparent frames: keep whole frames.
 		crop = frame
 	}
-	layout := Layout{First: first, Last: last, Mirrored: mirrored, Crop: crop, Frame: frame.Size()}
+	layout := Layout{First: first, Last: last, PingPong: pingPong, Crop: crop, Frame: frame.Size()}
 	count := layout.Count()
 	layout.Columns = int(math.Ceil(math.Sqrt(float64(count))))
 	layout.Rows = (count + layout.Columns - 1) / layout.Columns
@@ -106,16 +106,16 @@ func (s Store) Layout(ctx context.Context, videoID string, first, last int, mirr
 
 // Sheet returns the sprite sheet of the video's frames from first to last
 // as a PNG: the frames cropped to one cell size, left to right and top to
-// bottom, forward and then backward when mirrored (S4.7). It returns
+// bottom, forward and then backward when ping-pong (S4.7). It returns
 // ErrRange when the frames do not cover the range.
-func (s Store) Sheet(ctx context.Context, videoID string, first, last int, mirrored bool) ([]byte, error) {
-	layout, err := s.Layout(ctx, videoID, first, last, mirrored)
+func (s Store) Sheet(ctx context.Context, videoID string, first, last int, pingPong bool) ([]byte, error) {
+	layout, err := s.Layout(ctx, videoID, first, last, pingPong)
 	if err != nil {
 		return nil, err
 	}
 	sheet := image.NewNRGBA(image.Rectangle{Max: layout.Size()})
 	cell := layout.Cell()
-	// A mirrored range shows a frame twice; it is decoded once.
+	// A ping-pong range shows a frame twice; it is decoded once.
 	decoded := map[int]image.Image{}
 	for n, i := range layout.frames() {
 		frame, ok := decoded[i]
