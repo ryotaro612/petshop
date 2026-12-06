@@ -14,12 +14,25 @@ import (
 
 	"github.com/ryotaro612/petshop/app"
 	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/project/video/studio"
+	"github.com/ryotaro612/petshop/r2"
 	"github.com/ryotaro612/petshop/runpod"
+	"github.com/ryotaro612/petshop/runpod/fake"
 )
 
 // shutdownDeadline bounds how long work in progress may continue after
 // Ctrl-C; make dev's air waits a little longer (kill_delay in .air.toml).
 const shutdownDeadline = 30 * time.Second
+
+// videoPollInterval is how often the app asks Runpod about running videos.
+const videoPollInterval = 5 * time.Second
+
+// fakeQueued and fakeRunning are how long a job of the fake Runpod waits in
+// its queue and then runs, so the page shows both states.
+const (
+	fakeQueued  = 5 * time.Second
+	fakeRunning = 10 * time.Second
+)
 
 func main() {
 	c, err := app.ParseArgs(os.Args[1:], os.Getenv, os.Stderr)
@@ -45,7 +58,16 @@ func main() {
 	addr := fmt.Sprintf("127.0.0.1:%d", c.Port)
 	// One HTTP client for every outgoing call, so they share a connection pool.
 	httpClient := &http.Client{Timeout: 15 * time.Second}
-	server := &http.Server{Addr: addr, Handler: app.NewMux(runpod.New(c.RunpodAPIKey, httpClient), db, logger, c.RembgPath)}
+	client := runpod.New(c.RunpodAPIKey, httpClient)
+	lender, err := videoLender(signaled, c, &client)
+	if err != nil {
+		slog.Error("video requests", "err", err)
+		os.Exit(1)
+	}
+	// Step 3's videos are collected in the background until the shutdown
+	// starts; the next start resumes the jobs still running.
+	go studio.NewWorker(db, logger, client, lender).Run(signaled, videoPollInterval)
+	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)
@@ -66,4 +88,21 @@ func main() {
 	if err := server.Shutdown(deadline); err != nil {
 		slog.Warn("requests still running at the deadline end with the app", "err", err)
 	}
+}
+
+// videoLender returns where step 3 lends images to Runpod: the R2 bucket,
+// or with -fake-runpod, nowhere, with client's video requests sent to a fake
+// Runpod that lives until ctx is canceled. Balance requests still go to
+// Runpod.
+func videoLender(ctx context.Context, c app.Config, client *runpod.Client) (studio.Lender, error) {
+	if c.FakeRunpod == "" {
+		return r2.New(c.R2.AccountID, c.R2.KeyID, c.R2.Secret, c.R2Bucket)
+	}
+	server, err := fake.Start(ctx, c.FakeRunpod, fakeQueued, fakeRunning)
+	if err != nil {
+		return nil, err
+	}
+	client.PublicURL = server.URL
+	slog.Warn("fake Runpod: video requests are not sent to Runpod; every video is the same sample", "video", c.FakeRunpod)
+	return fake.Lender{}, nil
 }

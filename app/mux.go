@@ -12,16 +12,20 @@ import (
 	"github.com/ryotaro612/petshop/errorpage"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/ryotaro612/petshop/project/illustration"
+	"github.com/ryotaro612/petshop/project/illustration/gallery"
 	"github.com/ryotaro612/petshop/project/illustration/retouch"
 	"github.com/ryotaro612/petshop/project/naming"
+	"github.com/ryotaro612/petshop/project/video"
+	"github.com/ryotaro612/petshop/project/video/studio"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
 // NewMux returns a handler that routes every request of the app to its
-// handler. client calls Runpod's API (tests point it at a fake server), db
-// stores the projects and their images, logger records their failures, and
-// rembgPath is the rembg command that makes images transparent.
-func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger, rembgPath string) http.Handler {
+// handler. client calls Runpod's API (tests point it at a fake server),
+// lender lends step 3's source images to Runpod, db stores the projects and
+// their images and videos, logger records their failures, and rembgPath is
+// the rembg command that makes images transparent.
+func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slog.Logger, rembgPath string) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -34,7 +38,7 @@ func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger, rembgPath st
 	mux.Handle("GET /projects/{id}", naming.NewPageHandler(projects))
 	mux.Handle("POST /projects/{id}/name", naming.NewRenameHandler(projects))
 	mux.Handle("DELETE /projects/{id}", project.NewDeleteHandler(projects))
-	imageStore := illustration.NewStore(db, logger)
+	imageStore := gallery.NewStore(db, logger)
 	images := illustration.New(projects, imageStore, retouch.NewEditor(rembgPath))
 	mux.Handle("GET /projects/{id}/images", images.NewPageHandler())
 	mux.Handle("POST /projects/{id}/images/draft", images.NewPreviewHandler())
@@ -44,6 +48,14 @@ func NewMux(client runpod.Client, db *sqlx.DB, logger *slog.Logger, rembgPath st
 	mux.Handle("POST /projects/{id}/images/{image}/select", images.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/images/{image}", images.NewDeleteHandler())
 	mux.Handle("GET /images/{image}", illustration.NewImageHandler(imageStore))
+	videoStore := studio.NewStore(db, logger)
+	videos := video.New(projects, videoStore, client, lender)
+	mux.Handle("GET /projects/{id}/videos", videos.NewPageHandler())
+	mux.Handle("POST /projects/{id}/videos", videos.NewGenerateHandler())
+	mux.Handle("GET /projects/{id}/videos/{video}", videos.NewTileHandler())
+	mux.Handle("POST /projects/{id}/videos/{video}/select", videos.NewSelectHandler())
+	mux.Handle("DELETE /projects/{id}/videos/{video}", videos.NewDeleteHandler())
+	mux.Handle("GET /videos/{video}", video.NewVideoHandler(videoStore))
 	mux.Handle("GET /balance", NewBalancePageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
 	mux.Handle("GET /generate/estimate", NewEstimateHandler())
