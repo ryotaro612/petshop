@@ -12,7 +12,7 @@ The pet app accepts any frame count and cell size, and shows the character over 
 
 - **N1** The sidebar has two items: **Projects** and **Balance** (the Runpod balance). Projects has no submenu; the History page is removed.
 - **N2** The Projects item opens the **projects page**: one tile per project, sorted by last update (newest first), a search box that filters by project name, and a **plus** button that creates a project. No groups, tags or folders. Expect tens to hundreds of projects.
-- **N3** Each tile shows the project name and a preview of the furthest step's newest artifact: the newest sheet, else the newest video, else the image. Redoing an earlier step does not change it.
+- **N3** Each tile shows the project name and a preview: the video selected in step 3, or else the image selected in step 2. Sheets are not stored (S4.8), so they are not previewed.
 - **N4** Clicking a tile opens the project at its furthest step.
 - **N5** A project can be deleted from the projects page, with a confirmation, because deletion removes all of its artifacts.
 - **N6** Inside a project, a step indicator shows the four steps; the user can go back to any completed step. Changing an earlier step keeps all later artifacts.
@@ -48,20 +48,25 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 
 ### Step 4: Sprite sheet
 
-The step runs in this order, so the slow background removal only touches the chosen range:
+Redesigned on 2026-12-06: every frame is cut out up front, so choosing a range is instant and each preview shows the real result. On a real 73-frame WAN 2.5 video (780x1182), rembg took about 5.5 s per frame, 6 min 40 s in all.
 
-- **S4.1** The app takes every frame of the selected video at the video's own frame rate (24 fps for WAN 2.5); frames are neither dropped nor interpolated.
-- **S4.2** The app cuts the character out roughly by the key color (fast), measures drift, and suggests frame ranges whose end flows back into the start, ranked by both appearance and motion (the frames around the seam must move the same way, not only look alike). The user picks a suggestion or chooses the first and last frame by hand, and previews the loop. Most sheets loop seamlessly; a few, by the user's taste, do not. There is no per-frame editing: a bad frame is avoided by changing the range or generating another video.
-- **S4.3** Drift correction is on by default and can be turned off per sheet, with both previewable. It keeps the character's centroid (the mean position of its pixels) and size fixed: the slow trend (a moving average of about one second) is removed, while the character's own motion stays. The ends of the range are aligned so the loop does not jump. A general video stabilizer does not fit, because with a flat background it can only track the character and would remove its motion.
-- **S4.4** Only the frames in the range go through rembg, with **soft edges**: semi-transparent pixels (hair, anti-aliasing) are kept, and the key color mixed into them is removed exactly, since the key color is known (measured again from each frame's border, as compression shifts it). The cut-out frames are stored, so another sheet from the same video does not wait for rembg again.
-- **S4.5** The cell size is the smallest rectangle that contains the character in every frame of the range, plus a margin of a few pixels so soft edges are not clipped. The frame count is the range's length.
-- **S4.6** Frames are laid out in a grid as close to square as possible, left to right and top to bottom. The page shows the cell size, the frame count, and the number of columns and rows.
-- **S4.7** Before downloading, the user previews the loop over white, black and checkerboard backgrounds.
-- **S4.8** The user downloads the sheet as a PNG only (no metadata file). Sheets made earlier in the project are listed and can be downloaded or deleted. Each sheet's recipe (video, range, cell size, drift correction) is recorded in the database but not shown.
+- **S4.1** The app takes every frame of the video selected in step 3 at the video's own frame rate (24 fps for WAN 2.5); frames are neither dropped nor interpolated.
+- **S4.2** Opening the step starts cutting the character out of every frame with rembg, in the background, with visible progress; the user can leave the page, and the app resumes after a restart. Only the selected video is processed. The cut-out frames are stored, so they are made once per video, whatever ranges and sheets follow.
+- **S4.3** rembg removes the background color fringe from soft edges (its `-dc` option), so semi-transparent pixels (hair, anti-aliasing) are kept without a colored halo. It added no measurable time.
+- **S4.4** The user chooses the first and the last frame with a two-handle slider. The two frames are shown side by side, since a loop works when the last flows into the first. There is no per-frame editing: a bad frame is avoided by changing the range or generating another video.
+- **S4.5** The page previews the loop: an animation that repeats the chosen frames at the video's frame rate, over a checkerboard background, updating as the range changes.
+- **S4.6** The cell size is the smallest rectangle that contains the character in every frame of the range, plus a margin of a few pixels so soft edges are not clipped. The frame count is the range's length. Frames keep the video's resolution; no scale option for now.
+- **S4.7** Frames are laid out in a grid as close to square as possible, left to right and top to bottom. The page shows the sheet image with the cell size, the frame count, and the number of columns and rows.
+- **S4.8** The user downloads the sheet as a PNG only (no metadata file). Sheets are not stored or listed: the cut-out frames are what takes minutes to make, and they are stored, so a sheet is rebuilt from them and a range whenever it is wanted.
+
+Not built yet, deferred on 2026-12-06:
+
+- **S4.9** Suggested ranges: the app suggests frame ranges whose end flows back into the start, ranked by both appearance and motion (the frames around the seam must move the same way, not only look alike).
+- **S4.10** Drift correction, on by default and switchable per sheet: it keeps the character's centroid and size fixed by removing the slow trend (a moving average of about one second) while the character's own motion stays, with the ends of the range aligned so the loop does not jump. A general video stabilizer does not fit, because with a flat background it can only track the character and would remove its motion.
 
 ## Constraints
 
-- **C1** Every artifact (image, video, cut-out frames, sheet) and its inputs (prompt, negative prompt, resolution, seed, cost, Runpod job id) is stored, so a step can be redone without repeating paid requests.
+- **C1** Every artifact that costs money or minutes to make (image, video, cut-out frames) and its inputs (prompt, negative prompt, resolution, seed, cost, Runpod job id) is stored, so a step can be redone without repeating paid requests.
 - **C2** Image and video generation runs on Runpod Public Endpoints; rembg and image processing run locally, in the background with visible progress.
 - **C3** Videos are kept by the app, because Runpod's result URLs expire after 7 days.
 - **C4** Deleting a project deletes all of its artifacts (cascading foreign keys).
