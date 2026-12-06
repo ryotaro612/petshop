@@ -2,6 +2,7 @@ package studio
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 
@@ -72,5 +73,23 @@ func TestGenerateRefused(t *testing.T) {
 	}
 	if list, _ := f.store.List(t.Context(), f.projectID); len(list.Videos) != 0 {
 		t.Errorf("Generate refused by Runpod recorded %d videos, want 0", len(list.Videos))
+	}
+}
+
+func TestGenerateRecordsJobWhenThePageLeaves(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	// The browser closes the tab while Runpod accepts the job.
+	ctx, leave := context.WithCancel(t.Context())
+	f.runpod.OnRun(leave)
+
+	err := f.generator.Generate(ctx, f.projectID, request)
+
+	// The job is billed, so it must be recorded for the worker to collect.
+	if err != nil {
+		t.Errorf("Generate with a page that left = %v, want the job recorded", err)
+	}
+	if list, _ := f.store.List(t.Context(), f.projectID); len(list.Videos) != 1 {
+		t.Errorf("Generate with a page that left recorded %d videos, want 1", len(list.Videos))
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 	"uuid"
 
 	"github.com/jmoiron/sqlx"
@@ -31,6 +32,10 @@ type Request struct {
 	Duration       int    `db:"duration"`
 	Seed           int64  `db:"seed"`
 }
+
+// recordTimeout bounds sending a request to Runpod and recording it, once
+// they no longer follow the page's request.
+const recordTimeout = 30 * time.Second
 
 // Generator sends video requests to Runpod.
 type Generator struct {
@@ -80,6 +85,10 @@ func (g Generator) Generate(ctx context.Context, projectID string, req Request) 
 		g.videos.logged(ctx, "lend image", err)
 		return fmt.Errorf("%w: %w", ErrLend, err)
 	}
+	// From here the request is billed, so it no longer follows the page's
+	// request: a closed tab or a reload must not cancel recording the job.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
 	job, err := g.runpod.StartVideo(ctx, Model.Slug, runpod.VideoInput{
 		Prompt: req.Prompt, NegativePrompt: req.NegativePrompt, Image: url,
 		Duration: req.Duration, Resolution: req.Resolution, Seed: req.Seed,

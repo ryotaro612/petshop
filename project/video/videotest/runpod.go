@@ -32,6 +32,8 @@ type Runpod struct {
 	// status is the /status answer; empty answers 404, as for a job Runpod
 	// no longer keeps.
 	status string
+	// onRun runs while a job is being accepted, before the answer.
+	onRun  func()
 	client *http.Client
 }
 
@@ -64,6 +66,9 @@ func (f *Runpod) serve(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Input runpod.VideoInput }
 		json.NewDecoder(r.Body).Decode(&body)
 		f.inputs = append(f.inputs, body.Input)
+		if f.onRun != nil {
+			f.onRun()
+		}
 		fmt.Fprintf(w, `{"id": "job-%d", "status": "IN_QUEUE"}`, len(f.inputs))
 	case strings.HasPrefix(r.URL.Path, "/wan-2-5/status/"):
 		if f.status == "" {
@@ -98,6 +103,14 @@ func (f *Runpod) Complete(cost float64) string {
 	answer := fmt.Sprintf(`{"status": "COMPLETED", "output": {"result": "%s/result.mp4", "cost": %g}}`, f.URL, cost)
 	f.Answer(answer)
 	return answer
+}
+
+// OnRun makes the fake call do while it accepts a job, before it answers,
+// so a test can act at the moment a request becomes billed.
+func (f *Runpod) OnRun(do func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.onRun = do
 }
 
 // Refuse makes the fake refuse every new job.
