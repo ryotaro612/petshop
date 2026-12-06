@@ -12,8 +12,9 @@ type step struct {
 }
 
 // steps are p's steps with current, counted from 1, as the current one.
-// Step 1 is complete once the project exists, and step 2 once it has
-// selected an image, which opens step 3. Step 4 has no page yet.
+// Step 1 is complete once the project exists, step 2 once it has selected
+// an image, which opens step 3, and step 3 once it has selected a video,
+// which opens step 4.
 func steps(p Project, current int) []step {
 	exists := p.ProjectID != ""
 	s := []step{
@@ -28,6 +29,9 @@ func steps(p Project, current int) []step {
 	}
 	if p.ImageSelected {
 		s[1].state, s[2].href = "complete", VideoPath(p.ProjectID)
+	}
+	if p.VideoSelected {
+		s[2].state, s[3].href = "complete", SheetPath(p.ProjectID)
 	}
 	s[current-1].state = "current"
 	return s

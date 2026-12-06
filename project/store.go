@@ -22,6 +22,9 @@ type Project struct {
 	// 3 needs; Get derives it from selected_images, and the list leaves it
 	// false, since tiles do not show steps.
 	ImageSelected bool `db:"image_selected"`
+	// VideoSelected reports whether step 3 has selected a video, which step
+	// 4 needs; Get derives it from selected_videos, like ImageSelected.
+	VideoSelected bool `db:"video_selected"`
 	// PreviewVideoID and PreviewImageID are the video selected in step 3 and
 	// the image selected in step 2, empty when there is none; the list reads
 	// them for the tile's preview, and Get leaves them empty.
@@ -73,7 +76,8 @@ func (s Store) Get(ctx context.Context, id string) (Project, error) {
 	var found Project
 	err = s.db.GetContext(ctx, &found,
 		`SELECT p.project_id, p.name, p.updated_at,
-			EXISTS (SELECT 1 FROM selected_images s WHERE s.project_id = p.project_id) AS image_selected
+			EXISTS (SELECT 1 FROM selected_images s WHERE s.project_id = p.project_id) AS image_selected,
+			EXISTS (SELECT 1 FROM selected_videos v WHERE v.project_id = p.project_id) AS video_selected
 		FROM projects p WHERE p.project_id = ?`, parsed.String())
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, ErrNotFound

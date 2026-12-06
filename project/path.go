@@ -25,3 +25,9 @@ func ImagePath(projectID string) string {
 func VideoPath(projectID string) string {
 	return NamePath(projectID) + "/videos"
 }
+
+// SheetPath is step 4's page for the project with id; package sheet serves
+// it.
+func SheetPath(projectID string) string {
+	return NamePath(projectID) + "/sheet"
+}
