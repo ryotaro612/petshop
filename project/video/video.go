@@ -4,9 +4,7 @@
 package video
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/ryotaro612/petshop/errorpage"
@@ -125,21 +123,4 @@ func (s Step) patchList(sse *datastar.ServerSentEventGenerator, r *http.Request,
 		return
 	}
 	sse.PatchElementTempl(videoList(p, g))
-}
-
-// estimates is each resolution's estimated price for one video, as "0.30".
-func estimates() map[string]string {
-	prices := make(map[string]string, len(runpod.Resolutions))
-	for _, res := range runpod.Resolutions {
-		price, _ := studio.Model.VideoPrice(res, studio.Duration)
-		prices[res] = fmt.Sprintf("%.2f", price)
-	}
-	return prices
-}
-
-// jsString writes s as a JavaScript string literal; JSON's escaping is valid
-// JavaScript, and templ escapes the attribute it goes in.
-func jsString(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }

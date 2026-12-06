@@ -1,17 +1,14 @@
 package video
 
 import (
-	"encoding/json"
-	"strconv"
 	"github.com/ryotaro612/petshop/project"
-	"github.com/ryotaro612/petshop/project/video/studio"
 	"github.com/ryotaro612/petshop/runpod"
 )
 
 // generateForm takes the prompts, the resolution and an optional seed, and
-// shows the image the video will be generated from and the estimated cost
-// before anything is sent (S3.1). Generate is disabled until step 2 has a
-// selected image, and while a request is being sent.
+// shows the image the video will be generated from before anything is sent
+// (S3.1). Generate is disabled until step 2 has a selected image, and while
+// a request is being sent.
 templ generateForm(p project.Project, imageID string) {
 	// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 	<cds-tile class="input-panel video-form-panel">
@@ -19,7 +16,7 @@ templ generateForm(p project.Project, imageID string) {
 			id="video-form"
 			class="video-form"
 			novalidate
-			data-signals="{resolution: '720p', videoStatus: ''}"
+			data-signals="{videoStatus: ''}"
 			data-on:submit__prevent={ "$videoStatus = 'active'; @post('" + Path(p.ProjectID) + "', {contentType: 'form'})" }
 		>
 			<h2 class="cds--type-heading-03">New video</h2>
@@ -38,7 +35,6 @@ templ generateForm(p project.Project, imageID string) {
 				legend-text="Resolution"
 				name="resolution"
 				value="720p"
-				data-on:cds-radio-button-group-changed="$resolution = evt.detail.value"
 			>
 				for _, res := range runpod.Resolutions {
 					<cds-radio-button label-text={ res } value={ res } checked?={ res == "720p" }></cds-radio-button>
@@ -48,9 +44,8 @@ templ generateForm(p project.Project, imageID string) {
 				id="video-seed"
 				name="seed"
 				label="Seed (optional)"
-				helper-text="Leave empty for a random seed. Reuse an earlier video's seed to keep a similar motion."
+				helper-text="Leave empty for a random seed. Enter an earlier video's seed, from its Properties tab, to keep a similar motion."
 			></cds-text-input>
-			<p class="video-estimate cds--type-body-compact-01" data-text={ estimateText() }></p>
 			@formNotice(notice{})
 			<div class="video-form-actions">
 				// Each press sends one paid request (S3.2).
@@ -79,13 +74,6 @@ templ formNotice(n notice) {
 			<cds-inline-notification kind="error" hide-close-button title={ n.title } subtitle={ n.text }></cds-inline-notification>
 		}
 	</div>
-}
-
-// estimateText is the Datastar expression that shows the estimated cost of
-// one video at the chosen resolution.
-func estimateText() string {
-	b, _ := json.Marshal(estimates())
-	return "'Estimated cost: $' + " + string(b) + "[$resolution] + ' for a " + strconv.Itoa(studio.Duration) + " s video'"
 }
 
 // generateBusy is the Datastar expression that disables Generate: always

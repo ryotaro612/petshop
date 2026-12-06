@@ -21,7 +21,7 @@ templ body(p project.Project, imageID string, g studio.Listing) {
 }
 
 // videoList is the project's videos, newest first, so the user can compare
-// them and reuse a prompt while writing the next one (S3.3).
+// them and copy a prompt while writing the next one (S3.3).
 templ videoList(p project.Project, g studio.Listing) {
 	<section id="project-videos" class="project-videos">
 		<h2 class="cds--type-heading-03">Videos</h2>
@@ -139,12 +139,12 @@ templ videoMedia(p project.Project, v studio.Video) {
 	</div>
 }
 
-// videoActions selects the video for step 4, and holds the menu that reuses
-// its settings or deletes it.
+// videoActions selects the video for step 4, and holds the menu that
+// deletes it.
 templ videoActions(p project.Project, v studio.Video, selected string) {
 	<div id={ tileID(v, "actions") } class="video-tile-actions">
 		// Choosing the video is the tile's main action, so it stays visible;
-		// reusing its settings and Delete sit in the overflow menu.
+		// Delete sits in the overflow menu, as on the project and image tiles.
 		if v.VideoID == selected {
 			<cds-tag type="green" size="sm">Selected for the sprite sheet</cds-tag>
 		} else if v.Done {
@@ -153,8 +153,6 @@ templ videoActions(p project.Project, v studio.Video, selected string) {
 		<cds-overflow-menu class="video-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
 			@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
 			<cds-menu>
-				<cds-menu-item label="Reuse prompt" data-on:click={ reuse(v, false) }></cds-menu-item>
-				<cds-menu-item label="Reuse prompt and seed" data-on:click={ reuse(v, true) }></cds-menu-item>
 				<cds-menu-item label="Delete" data-on:click={ "@delete('" + Path(p.ProjectID) + "/" + v.VideoID + "')" }>
 					@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 				</cds-menu-item>
@@ -198,20 +196,4 @@ func properties(v studio.Video) []property {
 		{"Resolution", v.Resolution},
 		{"Seed", strconv.FormatInt(v.Seed, 10)},
 	}
-}
-
-// reuse is the Datastar expression that copies v's prompts and resolution
-// into the form, and its seed too when withSeed is true, so the next video
-// varies the prompt while keeping a similar motion (S3.6).
-func reuse(v studio.Video, withSeed bool) string {
-	seed := ""
-	if withSeed {
-		seed = strconv.FormatInt(v.Seed, 10)
-	}
-	return "document.getElementById('video-prompt').value = " + jsString(v.Prompt) +
-		"; document.getElementById('video-negative').value = " + jsString(v.NegativePrompt) +
-		"; document.getElementById('video-resolution').value = " + jsString(v.Resolution) +
-		"; $resolution = " + jsString(v.Resolution) +
-		"; document.getElementById('video-seed').value = " + jsString(seed) +
-		"; document.getElementById('video-prompt').focus()"
 }

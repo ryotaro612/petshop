@@ -126,7 +126,7 @@ func TestPage(t *testing.T) {
 
 	body := a.page(t)
 
-	for _, want := range []string{"Alice idle", `label="Video" state="current"`, `src="/images/` + imageID + `"`, "No videos yet.", "Estimated cost: $"} {
+	for _, want := range []string{"Alice idle", `label="Video" state="current"`, `src="/images/` + imageID + `"`, "No videos yet."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s: body is missing %q", Path(a.projectID), want)
 		}

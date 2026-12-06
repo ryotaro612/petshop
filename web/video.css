@@ -12,15 +12,12 @@
   gap: 0.5rem;
 }
 
+/* As wide as a video tile, and never wider than the form. */
 .video-source img {
-  inline-size: 12rem;
+  inline-size: min(24rem, 100%);
   aspect-ratio: 1;
   object-fit: contain;
   background: var(--cds-layer-02);
-}
-
-.video-estimate {
-  margin: 0;
 }
 
 .video-form-actions {

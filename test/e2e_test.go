@@ -613,8 +613,8 @@ func selectedImage(t *testing.T, name string) playwright.Page {
 }
 
 // TestVideoStep covers what needs a browser in step 3: Carbon's textarea,
-// radio buttons and text input joining the form Datastar posts, and Reuse
-// filling the form from an earlier video.
+// radio buttons and text input joining the form Datastar posts, and a
+// tile's tabs showing what the video was made with.
 func TestVideoStep(t *testing.T) {
 	t.Parallel()
 	page := selectedImage(t, uniqueName(t, "e2e video"))
@@ -627,9 +627,6 @@ func TestVideoStep(t *testing.T) {
 	}
 	if err := page.GetByText("1080p").Click(); err != nil {
 		t.Fatal(err)
-	}
-	if err := expect.Locator(page.Locator(".video-estimate")).ToHaveText("Estimated cost: $0.45 for a 3 s video"); err != nil {
-		t.Error(err)
 	}
 	if err := page.GetByLabel("Seed (optional)").Fill("42"); err != nil {
 		t.Fatal(err)
@@ -649,23 +646,5 @@ func TestVideoStep(t *testing.T) {
 	}
 	if in, ok := videoJobs.sent(prompt); !ok || in.Resolution != "1080p" || in.Seed != 42 {
 		t.Errorf("Generate sent %+v, %v; want the prompt at 1080p with seed 42", in, ok)
-	}
-	// Reuse copies the earlier video's settings back into the form.
-	if err := page.GetByLabel("Seed (optional)").Fill(""); err != nil {
-		t.Fatal(err)
-	}
-	if err := tile.Locator("cds-overflow-menu").Click(); err != nil {
-		t.Fatal(err)
-	}
-	if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Reuse prompt and seed"}).Click(); err != nil {
-		t.Fatal(err)
-	}
-	if err := expect.Locator(page.GetByLabel("Seed (optional)")).ToHaveValue("42"); err != nil {
-		t.Error(err)
-	}
-	// The form's field, not a tile's Prompt tab panel, which its tab labels too.
-	field := page.Locator("#video-form").GetByLabel("Prompt", playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)})
-	if err := expect.Locator(field).ToHaveValue(prompt); err != nil {
-		t.Error(err)
 	}
 }
