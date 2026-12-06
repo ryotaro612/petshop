@@ -18,6 +18,10 @@ type Project struct {
 	ProjectID string `db:"project_id"`
 	Name      string `db:"name"`
 	UpdatedAt string `db:"updated_at"`
+	// ImageSelected reports whether step 2 has selected an image, which step
+	// 3 needs; Get derives it from selected_images, and the list leaves it
+	// false, since tiles do not show steps.
+	ImageSelected bool `db:"image_selected"`
 }
 
 // Store reads and writes the projects table, so the handlers deal only with
@@ -60,7 +64,9 @@ func (s Store) Get(ctx context.Context, id string) (Project, error) {
 	}
 	var found Project
 	err = s.db.GetContext(ctx, &found,
-		"SELECT project_id, name, updated_at FROM projects WHERE project_id = ?", parsed.String())
+		`SELECT p.project_id, p.name, p.updated_at,
+			EXISTS (SELECT 1 FROM selected_images s WHERE s.project_id = p.project_id) AS image_selected
+		FROM projects p WHERE p.project_id = ?`, parsed.String())
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, ErrNotFound
 	}
