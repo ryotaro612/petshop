@@ -1,0 +1,207 @@
+package sheet
+
+import (
+	"fmt"
+	"github.com/ryotaro612/petshop/layout"
+	"github.com/ryotaro612/petshop/project"
+	"github.com/ryotaro612/petshop/project/sheet/reel"
+	"math"
+	"net/url"
+	"strconv"
+)
+
+// body is step 4: the selected video's frames being cut out, and once they
+// are, the range, its looping preview and its sprite sheet.
+templ body(p project.Project, w work) {
+	@layout.Stylesheet("project.css")
+	@layout.Stylesheet("sheet.css")
+	<h1 class="cds--type-heading-04">{ p.Name }</h1>
+	@project.StepIndicator(p, 4)
+	@workSection(p, w)
+	@project.StepNav(p, 4)
+}
+
+// workSection is what the step shows for the project's selected video. While
+// the frames are cut out, it asks for itself every few seconds; the
+// extraction runs in the background, so leaving the page loses nothing.
+templ workSection(p project.Project, w work) {
+	<section
+		id="sheet-work"
+		class="sheet-work"
+		if w.videoID != "" && !w.progress.Done() && !w.progress.Failed {
+			data-on-interval__duration.2s={ "@get('" + Path(p.ProjectID) + "/progress')" }
+		}
+	>
+		if w.videoID == "" {
+			<p>Select a video in step 3 to make a sprite sheet from it.</p>
+		} else if w.progress.Failed {
+			// The log has the cause; the page names what to check.
+			<cds-inline-notification kind="error" hide-close-button title="Could not cut out the frames" subtitle="Check that ffmpeg and rembg are installed (make dev sets rembg up) and the app's log, then try again."></cds-inline-notification>
+			<cds-button kind="primary" data-on:click={ "@post('" + Path(p.ProjectID) + "/retry')" }>Try again</cds-button>
+		} else if !w.progress.Done() {
+			<cds-inline-loading status="active">{ progressLabel(w.progress) }</cds-inline-loading>
+			<p class="cds--type-helper-text-01">Cutting out a frame takes about 6 seconds. You can leave this page; the work continues.</p>
+		} else {
+			@editor(p, w)
+		}
+	</section>
+}
+
+// editor chooses a range of the cut-out frames. The range lives in the
+// $first and $last signals, counted from 1, so the two end frames and the
+// loop follow the slider at once in the browser; the sheet below is asked
+// for once the slider rests.
+templ editor(p project.Project, w work) {
+	<div
+		class="sheet-editor"
+		data-signals={ fmt.Sprintf("{first: 1, last: %d, frame: 1}", w.progress.FrameCount) }
+		{ templ.Attributes{"data-on-interval__duration." + strconv.Itoa(frameMillis(w.progress)) + "ms": "$frame = ($frame >= $last || $frame < $first) ? $first : $frame + 1"}... }
+	>
+		// A white panel (Carbon's base tile, one layer up) marks what the user enters.
+		<cds-tile class="input-panel sheet-range-panel">
+			<h2 class="cds--type-heading-03">Frames</h2>
+			// Carbon's slider with a second handle: one for the first frame, one
+			// for the last. Its event carries only the handle that moved, so both
+			// values are read from the element.
+			<cds-slider
+				id="sheet-range"
+				label-text="First and last frame"
+				min="1"
+				max={ strconv.Itoa(w.progress.FrameCount) }
+				step="1"
+				value="1"
+				value-upper={ strconv.Itoa(w.progress.FrameCount) }
+				hide-text-input
+				data-on:cds-slider-changed="$first = Number(el.value); $last = Number(el.unstable_valueUpper)"
+				data-on:cds-slider-changed__debounce.300ms={ "@get('" + Path(p.ProjectID) + "/layout')" }
+			>
+				<cds-slider-input aria-label="First frame" type="number"></cds-slider-input>
+				<cds-slider-input aria-label="Last frame" type="number"></cds-slider-input>
+			</cds-slider>
+			<p class="cds--type-helper-text-01" data-text={ fmt.Sprintf("'Frames ' + $first + ' to ' + $last + ' of %d (' + ($last - $first + 1) + ' frames)'", w.progress.FrameCount) }></p>
+			// A loop works when the last frame flows into the first, so the two
+			// are shown side by side (S4.4).
+			<div class="sheet-ends">
+				@endFrame(w.videoID, "First frame", "$first")
+				@endFrame(w.videoID, "Last frame", "$last")
+				<figure class="sheet-figure">
+					<figcaption class="cds--type-label-01">Loop</figcaption>
+					<img class="sheet-frame" alt="The chosen frames, repeating" { framePath(w.videoID, "$frame")... }/>
+				</figure>
+			</div>
+		</cds-tile>
+		@sheetSection(w.videoID, w.sheet)
+		<div class="sheet-actions">
+			// The sheet is built when it is asked for; it is not stored (S4.8).
+			<cds-button
+				kind="primary"
+				href={ templ.URL(downloadURL(p, 1, w.progress.FrameCount)) }
+				data-attr:href={ "'" + downloadPath(p) + "?first=' + $first + '&last=' + $last" }
+			>Download PNG</cds-button>
+		</div>
+		// Every frame, loaded once and kept by the browser, so the loop does
+		// not wait for frames it has not shown yet.
+		<div hidden>
+			for i := range w.progress.FrameCount {
+				<img src={ frameURL(w.videoID, i) } alt=""/>
+			}
+		</div>
+	</div>
+}
+
+// endFrame is one end of the range: the frame the signal names, counted
+// from 1, with its label.
+templ endFrame(videoID, label, signal string) {
+	<figure class="sheet-figure">
+		<figcaption class="cds--type-label-01" data-text={ "'" + label + " ' + " + signal }>{ label }</figcaption>
+		<img class="sheet-frame" alt={ label } { framePath(videoID, signal)... }/>
+	</figure>
+}
+
+// sheetSection is the sprite sheet of a range: its numbers, and its frames
+// in their grid, each cropped to the cell (S4.6, S4.7). It shows the stored
+// frames in place, so nothing is built until the sheet is downloaded.
+templ sheetSection(videoID string, l reel.Layout) {
+	<section id="sheet-layout" class="sheet-layout">
+		<h2 class="cds--type-heading-03">Sprite sheet</h2>
+		<dl class="sheet-numbers">
+			for _, n := range numbers(l) {
+				<div>
+					<dt class="cds--type-label-01">{ n.label }</dt>
+					<dd class="cds--type-body-compact-01">{ n.value }</dd>
+				</div>
+			}
+		</dl>
+		<div class="sheet-grid" style={ gridStyle(l) }>
+			for i := l.First; i <= l.Last; i++ {
+				<div class="sheet-cell">
+					<img src={ frameURL(videoID, i) } alt={ "Frame " + strconv.Itoa(i+1) } loading="lazy"/>
+				</div>
+			}
+		</div>
+	</section>
+}
+
+// progressLabel says how far the frames are.
+func progressLabel(p reel.Progress) string {
+	if p.FrameCount == 0 {
+		return "Taking the frames out of the video…"
+	}
+	return fmt.Sprintf("Cutting out the frames: %d of %d", p.CutOut, p.FrameCount)
+}
+
+// frameMillis is how long the loop shows each frame, from the video's own
+// frame rate.
+func frameMillis(p reel.Progress) int {
+	return int(math.Round(1000 / p.FramesPerSecond))
+}
+
+// frameURL is the video's cut-out frame at index, from 0.
+func frameURL(videoID string, index int) string {
+	return "/frames/" + videoID + "/" + strconv.Itoa(index)
+}
+
+// framePath binds an image to the frame a signal names, counted from 1.
+func framePath(videoID, signal string) templ.Attributes {
+	return templ.Attributes{"data-attr:src": "'/frames/" + videoID + "/' + (" + signal + " - 1)"}
+}
+
+// downloadPath is where the project's sheet is downloaded, beside its step
+// page: /projects/{id}/sheet.png.
+func downloadPath(p project.Project) string {
+	return Path(p.ProjectID) + ".png"
+}
+
+// downloadURL is the sheet of the frames from first to last, counted from 1.
+func downloadURL(p project.Project, first, last int) string {
+	return fmt.Sprintf("%s?first=%d&last=%d", downloadPath(p), first, last)
+}
+
+// fileName is the downloaded sheet's name, the project's, escaped for the
+// Content-Disposition header.
+func fileName(name string) string {
+	return url.PathEscape(name) + ".png"
+}
+
+// number is one fact about a sheet.
+type number struct {
+	label, value string
+}
+
+// numbers are the sheet's frame count, cell size, grid and size (S4.7).
+func numbers(l reel.Layout) []number {
+	return []number{
+		{"Frames", fmt.Sprintf("%d (%d to %d)", l.Count(), l.First+1, l.Last+1)},
+		{"Cell", fmt.Sprintf("%d × %d px", l.Cell().X, l.Cell().Y)},
+		{"Grid", fmt.Sprintf("%d columns × %d rows", l.Columns, l.Rows)},
+		{"Sheet", fmt.Sprintf("%d × %d px", l.Size().X, l.Size().Y)},
+	}
+}
+
+// gridStyle passes the layout to the stylesheet, which crops each frame to
+// the cell: the columns, the cell's and the frame's size, and where the cell
+// starts in the frame.
+func gridStyle(l reel.Layout) string {
+	return fmt.Sprintf("--columns: %d; --cell-width: %d; --cell-height: %d; --frame-width: %d; --crop-left: %d; --crop-top: %d",
+		l.Columns, l.Cell().X, l.Cell().Y, l.Frame.X, l.Crop.Min.X, l.Crop.Min.Y)
+}
