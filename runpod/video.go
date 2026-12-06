@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 // VideoInput is the input of an image-to-video job, as WAN 2.5 takes it
@@ -77,14 +78,23 @@ func (c Client) job(ctx context.Context, method, path string, body any) (Job, er
 	return job, nil
 }
 
+// downloadTimeout bounds a download; a video is far larger than an API
+// answer, so it gets longer than the client's own timeout.
+const downloadTimeout = 5 * time.Minute
+
 // Download returns the file at url, such as a finished job's video, which
-// Runpod serves without the API key.
+// Runpod serves without the API key. It may take up to downloadTimeout.
 func (c Client) Download(ctx context.Context, url string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.httpClient.Do(req)
+	// The same transport, so the connection pool is shared, without the
+	// client's timeout, which would cut a large body off; ctx bounds it.
+	client := http.Client{Transport: c.httpClient.Transport}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("download: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // request is what a fake Public Endpoint received.
@@ -138,5 +139,24 @@ func TestVideoPrice(t *testing.T) {
 				t.Errorf("VideoPrice(%s, %d) = %v, %v; want %v, %v", tt.resolution, tt.seconds, got, ok, tt.want, tt.wantOK)
 			}
 		})
+	}
+}
+
+func TestDownloadOutlastsTheClientTimeout(t *testing.T) {
+	t.Parallel()
+	// The file takes longer to arrive than the client allows an API call.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Write([]byte("video bytes"))
+	}))
+	t.Cleanup(server.Close)
+	httpClient := server.Client()
+	httpClient.Timeout = 50 * time.Millisecond
+	sut := New("test-key", httpClient)
+
+	got, err := sut.Download(t.Context(), server.URL+"/v.mp4")
+
+	if err != nil || string(got) != "video bytes" {
+		t.Errorf("Download of a file slower than the client's timeout = %q, %v; want the file", got, err)
 	}
 }
