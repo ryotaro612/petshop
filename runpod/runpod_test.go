@@ -38,9 +38,11 @@ func TestClientGet(t *testing.T) {
 
 		err := sut.Get(t.Context(), "/v2/thing", &got)
 
-		checkRequest(t, req, "/v2/thing")
 		if err != nil || got.Value != "ok" {
 			t.Errorf("Get(/v2/thing) = %q, %v; want \"ok\", nil", got.Value, err)
+		}
+		if req.Method != http.MethodGet || req.URL == nil || req.URL.Path != "/v2/thing" || req.Header.Get("Authorization") != "Bearer test-key" {
+			t.Errorf("Get(/v2/thing) sent %s %v with Authorization %q, want GET /v2/thing with Bearer test-key", req.Method, req.URL, req.Header.Get("Authorization"))
 		}
 	})
 
@@ -80,19 +82,5 @@ func TestClientUnreachable(t *testing.T) {
 	err := sut.Get(t.Context(), "/v2/thing", &v)
 	if _, isStatus := errors.AsType[StatusError](err); err == nil || isStatus {
 		t.Errorf("Get(/v2/thing) error = %v, want a connection error without a status", err)
-	}
-}
-
-// checkRequest checks that the client sent a GET to path with the API key.
-func checkRequest(t *testing.T, req *http.Request, path string) {
-	t.Helper()
-	if req.Method != http.MethodGet {
-		t.Errorf("method = %q, want GET", req.Method)
-	}
-	if req.URL == nil || req.URL.Path != path {
-		t.Errorf("path = %v, want %s", req.URL, path)
-	}
-	if got := req.Header.Get("Authorization"); got != "Bearer test-key" {
-		t.Errorf("Authorization = %q, want Bearer test-key", got)
 	}
 }

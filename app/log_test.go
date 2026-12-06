@@ -3,7 +3,6 @@ package app
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"reflect"
@@ -42,7 +41,7 @@ func TestNewLogger(t *testing.T) {
 			var buf bytes.Buffer
 			sut := NewLogger(&buf, tt.level)
 			for _, r := range tt.log {
-				sut.Log(context.Background(), r.level, r.msg, r.args...)
+				sut.Log(t.Context(), r.level, r.msg, r.args...)
 			}
 
 			var got []map[string]any
