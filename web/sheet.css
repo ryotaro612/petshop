@@ -7,6 +7,11 @@
   align-items: flex-start;
 }
 
+/* As wide as the form panels of the other steps, and never wider than the page. */
+.sheet-progress {
+  inline-size: min(100%, 32rem);
+}
+
 .sheet-editor {
   display: flex;
   flex-direction: column;

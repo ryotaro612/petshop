@@ -11,6 +11,7 @@ import "@carbon/web-components/es/components/radio-button/radio-button.js";
 import "@carbon/web-components/es/components/radio-button/radio-button-group.js";
 import "@carbon/web-components/es/components/inline-loading/inline-loading.js";
 import "@carbon/web-components/es/components/loading/loading.js";
+import "@carbon/web-components/es/components/progress-bar/progress-bar.js";
 import "@carbon/web-components/es/components/notification/inline-notification.js";
 import "@carbon/web-components/es/components/tag/tag.js";
 import "@carbon/web-components/es/components/slider/slider.js";

@@ -157,7 +157,7 @@ func TestProgress(t *testing.T) {
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	if want := "Removing the background: frame 1 of 4"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
+	if want := "Frame 1 of 4"; !strings.Contains(body, want) || !strings.Contains(body, "data-on-interval") {
 		t.Errorf("GET %s with 1 of 4 frames: body = %s, want %q and another poll", target, body, want)
 	}
 }
@@ -195,7 +195,7 @@ func TestFailureAndRetry(t *testing.T) {
 	if !strings.Contains(failed, "Check that ffmpeg and rembg are installed") || !strings.Contains(failed, "Try again") {
 		t.Errorf("GET %s after a failure should show why and offer Try again:\n%s", Path(a.projectID), failed)
 	}
-	if want := "Removing the background: frame 1 of 4"; !strings.Contains(body, want) {
+	if want := "Frame 1 of 4"; !strings.Contains(body, want) {
 		t.Errorf("POST %s: body = %s, want the extraction running again, %q", target, body, want)
 	}
 }
