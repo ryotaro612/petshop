@@ -72,16 +72,31 @@ templ StepNav(p Project, current int) {
 }
 
 // stepLink is a link to s, with an arrow pointing back before the text or
-// forward after it. Carbon's link puts its icon after the text, so the back
+// forward after it. A step without a page is a disabled link with no click
+// handler, so clicking it does nothing. Carbon's link puts its icon after the text, so the back
 // arrow goes in the link's content.
 templ stepLink(s step, prefix string, back bool) {
 	if back {
-		<cds-link class="project-back" href={ templ.URL(s.href) } disabled?={ s.href == "" } data-on:click__prevent={ layout.Navigate(s.href) }>
+		<cds-link
+				class="project-back"
+				href={ templ.URL(s.href) }
+				disabled?={ s.href == "" }
+				if s.href != "" {
+					data-on:click__prevent={ layout.Navigate(s.href) }
+				}
+			>
 			@layout.ArrowLeft16(templ.Attributes{"class": "project-back-icon"})
 			{ prefix + s.label }
 		</cds-link>
 	} else {
-		<cds-link class="project-next" href={ templ.URL(s.href) } disabled?={ s.href == "" } data-on:click__prevent={ layout.Navigate(s.href) }>
+		<cds-link
+				class="project-next"
+				href={ templ.URL(s.href) }
+				disabled?={ s.href == "" }
+				if s.href != "" {
+					data-on:click__prevent={ layout.Navigate(s.href) }
+				}
+			>
 			{ prefix + s.label }
 			@layout.ArrowRight16(templ.Attributes{"slot": "icon"})
 		</cds-link>

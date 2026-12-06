@@ -401,6 +401,11 @@ func TestPageClosesVideoStepWithoutSelection(t *testing.T) {
 	if strings.Contains(body, project.VideoPath(a.projectID)) {
 		t.Errorf("GET %s with no selected image links to step 3:\n%s", Path(a.projectID), body)
 	}
+	// The disabled Next link has no click handler, so clicking it does not
+	// navigate to an empty path.
+	if strings.Contains(html.UnescapeString(body), "$path = ''") {
+		t.Errorf("GET %s with no selected image: the disabled Next link still navigates", Path(a.projectID))
+	}
 }
 
 func TestSelectOpensVideoStep(t *testing.T) {
