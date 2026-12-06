@@ -1,33 +1,41 @@
 package project
 
-// deleteModal confirms deleting the project a tile's menu picked: a danger
-// modal that names the project and what goes with it. Focus starts on Cancel,
-// as Carbon does for a danger modal, so Enter does not delete.
-templ deleteModal() {
+// AskDelete is the click handler of a menu's Delete item: it opens the page's
+// DeleteModal for the thing the item names in data-path, the URL to delete,
+// and data-name, which the modal shows above its heading.
+const AskDelete = "$deletePath = el.dataset.path; $deleteName = el.dataset.name; $deleteError = ''; $deleteOpen = true"
+
+// DeleteModal confirms deleting what a menu's Delete item picked (AskDelete):
+// a danger modal that names the thing ("project", "image", "video") and says
+// what the delete does in text, as Carbon asks of a delete that cannot be
+// undone. Focus starts on Cancel, as Carbon does for a danger modal, so Enter
+// does not delete. The handler that deletes closes it by setting $deleteOpen,
+// or shows why it failed in $deleteError.
+templ DeleteModal(thing, text string) {
 	<cds-modal
-		id="delete-project-modal"
-		data-signals="{deleteId: '', deleteName: '', deleteOpen: false, deleteError: ''}"
+		id="delete-modal"
+		data-signals="{deletePath: '', deleteName: '', deleteOpen: false, deleteError: ''}"
 		data-attr:open="$deleteOpen"
 		data-on:cds-modal-closed="$deleteOpen = false"
 	>
 		<cds-modal-header>
 			<cds-modal-close-button></cds-modal-close-button>
 			<cds-modal-label data-text="$deleteName"></cds-modal-label>
-			<cds-modal-heading>Delete project</cds-modal-heading>
+			<cds-modal-heading>Delete { thing }</cds-modal-heading>
 		</cds-modal-header>
 		<cds-modal-body>
-			<p>Deleting the project also deletes its images, videos and frames. This cannot be undone.</p>
+			<p>{ text }</p>
 			<cds-inline-notification
 				kind="error"
 				hide-close-button
-				title="Could not delete the project"
+				title={ "Could not delete the " + thing }
 				data-show="$deleteError != ''"
 				data-attr:subtitle="$deleteError"
 			></cds-inline-notification>
 		</cds-modal-body>
 		<cds-modal-footer>
 			<cds-modal-footer-button kind="secondary" data-modal-close data-modal-primary-focus>Cancel</cds-modal-footer-button>
-			<cds-modal-footer-button kind="danger" data-on:click="@delete('/projects/' + $deleteId)">Delete</cds-modal-footer-button>
+			<cds-modal-footer-button kind="danger" data-on:click="@delete($deletePath)">Delete</cds-modal-footer-button>
 		</cds-modal-footer>
 	</cds-modal>
 }

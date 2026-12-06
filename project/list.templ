@@ -21,15 +21,15 @@ templ projectsBody(tiles templ.Component) {
 		<cds-button kind="primary" size="md" href={ templ.URL(NewPath) } data-on:click__prevent={ layout.Navigate(NewPath) }>New project</cds-button>
 	</div>
 	@tiles
-	@deleteModal()
+	@DeleteModal("project", "Deleting the project also deletes its images, videos and frames. This cannot be undone.")
 }
 
 templ projectTiles(projects []Project, query string) {
 	<div id="projects" class="project-tiles">
 		if len(projects) == 0 && query == "" {
-			<p>No projects yet. Select New project to start one.</p>
+			<p class="cds--type-body-01">No projects yet. Select New project to start one.</p>
 		} else if len(projects) == 0 {
-			<p>No project name contains “{ query }”.</p>
+			<p class="cds--type-body-01">No project name contains “{ query }”.</p>
 		}
 		for _, p := range projects {
 			@projectTile(p)
@@ -39,7 +39,7 @@ templ projectTiles(projects []Project, query string) {
 
 templ projectTilesMessage(text string) {
 	<div id="projects">
-		<p>{ text }</p>
+		<p class="cds--type-body-01">{ text }</p>
 	</div>
 }
 
@@ -79,9 +79,9 @@ templ projectTile(p Project) {
 			<cds-menu>
 				<cds-menu-item
 					label="Delete"
-					data-id={ p.ProjectID }
+					data-path={ "/projects/" + p.ProjectID }
 					data-name={ p.Name }
-					data-on:click="$deleteId = el.dataset.id; $deleteName = el.dataset.name; $deleteError = ''; $deleteOpen = true"
+					data-on:click={ AskDelete }
 				>
 					@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 				</cds-menu-item>

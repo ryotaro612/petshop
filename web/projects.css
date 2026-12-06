@@ -90,13 +90,3 @@
 .project-tile-updated {
   padding-right: 1.5rem;
 }
-
-/* carbon.js is a module script, so it runs after the first paint; until then
-   the modal's content would show as plain text under the tiles. */
-cds-modal:not(:defined) {
-  display: none;
-}
-
-#delete-project-modal p + cds-inline-notification {
-  margin-top: 1rem;
-}

@@ -394,7 +394,7 @@ func TestProjects(t *testing.T) {
 		if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"}).Click(); err != nil {
 			t.Fatal(err)
 		}
-		if err := page.Locator("#delete-project-modal cds-modal-footer-button[kind=danger]").Click(); err != nil {
+		if err := page.Locator("#delete-modal cds-modal-footer-button[kind=danger]").Click(); err != nil {
 			t.Fatal(err)
 		}
 		if err := expect.Locator(tile(page, name)).ToHaveCount(0); err != nil {
@@ -445,6 +445,25 @@ func TestImageStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := expect.Locator(page.Locator("#project-images")).ToContainText("Selected for the video"); err != nil {
+		t.Error(err)
+	}
+	// Delete asks first in the danger modal, which closes once the image is gone.
+	if err := page.Locator("#project-images .image-tile").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Options"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"}).Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#project-images .image-tile")).ToHaveCount(1); err != nil {
+		t.Error(err)
+	}
+	if err := page.Locator("#delete-modal cds-modal-footer-button[kind=danger]").Click(); err != nil {
+		t.Fatal(err)
+	}
+	if err := expect.Locator(page.Locator("#project-images .image-tile")).ToHaveCount(0); err != nil {
+		t.Error(err)
+	}
+	if err := expect.Locator(page.Locator("#delete-modal")).Not().ToHaveAttribute("open", ""); err != nil {
 		t.Error(err)
 	}
 	// The progress indicator's completed steps open their pages.

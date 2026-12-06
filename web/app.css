@@ -23,3 +23,14 @@ main {
     margin-left: 16rem;
   }
 }
+
+/* The delete modal of the pages that have one (project.DeleteModal).
+   carbon.js is a module script, so it runs after the first paint; until then
+   the modal's content would show as plain text at the end of the page. */
+cds-modal:not(:defined) {
+  display: none;
+}
+
+#delete-modal p + cds-inline-notification {
+  margin-top: 1rem;
+}

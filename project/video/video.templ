@@ -17,6 +17,7 @@ templ body(p project.Project, imageID string, g studio.Listing) {
 	@project.StepIndicator(p, 3)
 	@generateForm(p, imageID)
 	@videoList(p, g)
+	@project.DeleteModal("video", "The video is removed from the project. This cannot be undone, and generating it again is billed as a new request.")
 	@project.StepNav(p, 3)
 }
 
@@ -37,7 +38,7 @@ templ videoList(p project.Project, g studio.Listing) {
 // noVideos says that the list is empty; it stays in the page, hidden, so a
 // change to the list patches it alone.
 templ noVideos(none bool) {
-	<p id="no-videos" hidden?={ !none }>No videos yet. Enter a prompt, then generate one.</p>
+	<p id="no-videos" class="cds--type-body-01" hidden?={ !none }>No videos yet. Enter a prompt, then generate one.</p>
 }
 
 // videoTile is one video with what made it. Carbon's line tabs, which its
@@ -157,7 +158,7 @@ templ videoActions(p project.Project, v studio.Video, selected string) {
 		<cds-overflow-menu class="video-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
 			@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
 			<cds-menu>
-				<cds-menu-item label="Delete" data-on:click={ "@delete('" + Path(p.ProjectID) + "/" + v.VideoID + "')" }>
+				<cds-menu-item label="Delete" data-path={ Path(p.ProjectID) + "/" + v.VideoID } data-name="" data-on:click={ project.AskDelete }>
 					@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 				</cds-menu-item>
 			</cds-menu>

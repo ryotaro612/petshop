@@ -96,7 +96,8 @@ func (s Step) NewSelectHandler() http.Handler {
 	})
 }
 
-// NewDeleteHandler deletes the video named by {video} and removes its tile.
+// NewDeleteHandler deletes the video named by {video} and removes its tile,
+// once the page's delete modal has confirmed it.
 func (s Step) NewDeleteHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
 		return s.videos.Delete(r.Context(), p.ProjectID, r.PathValue("video"))
@@ -117,6 +118,9 @@ func (s Step) listChange(change func(*http.Request, project.Project) error, patc
 			return
 		}
 		sse := datastar.NewSSE(w, r)
+		// Closes the delete modal when the change came from it; what the
+		// change did, or why it failed, shows in the list.
+		sse.MarshalAndPatchSignals(map[string]bool{"deleteOpen": false})
 		if err := change(r, p); err != nil {
 			sse.PatchElementTempl(listMessage("Could not change the videos. Reload the page, then try again."))
 			return

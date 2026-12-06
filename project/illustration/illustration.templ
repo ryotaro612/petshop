@@ -15,6 +15,7 @@ templ body(p project.Project, images []gallery.Image, selected, uploadName strin
 	@project.StepIndicator(p, 2)
 	@uploadForm(p, uploadName, dr, hasDraft)
 	@imageList(p, images, selected, "")
+	@project.DeleteModal("image", "The image is removed from the project. This cannot be undone.")
 	@project.StepNav(p, 2)
 }
 
@@ -27,7 +28,7 @@ templ imageList(p project.Project, images []gallery.Image, selected, problem str
 			<cds-inline-notification kind="error" hide-close-button title="Could not delete the image" subtitle={ problem }></cds-inline-notification>
 		}
 		if len(images) == 0 {
-			<p>No images yet. Add an image, then save it.</p>
+			<p class="cds--type-body-01">No images yet. Add an image, then save it.</p>
 		}
 		<ul class="image-tiles">
 			for _, img := range images {
@@ -44,7 +45,7 @@ templ imageList(p project.Project, images []gallery.Image, selected, problem str
 						<cds-overflow-menu class="image-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
 							@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
 							<cds-menu>
-								<cds-menu-item label="Delete" data-on:click={ "@delete('" + Path(p.ProjectID) + "/" + img.ImageID + "')" }>
+								<cds-menu-item label="Delete" data-path={ Path(p.ProjectID) + "/" + img.ImageID } data-name={ img.Name } data-on:click={ project.AskDelete }>
 									@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 								</cds-menu-item>
 							</cds-menu>

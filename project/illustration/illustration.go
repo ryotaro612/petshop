@@ -129,8 +129,8 @@ func (s Step) NewSelectHandler() http.Handler {
 	})
 }
 
-// NewDeleteHandler deletes the image named by {image}. An image is cheap to
-// upload again, so Carbon's low-impact delete needs no confirmation.
+// NewDeleteHandler deletes the image named by {image}, once the page's
+// delete modal has confirmed it.
 func (s Step) NewDeleteHandler() http.Handler {
 	return s.listChange(func(r *http.Request, p project.Project) error {
 		return s.images.Delete(r.Context(), p.ProjectID, r.PathValue("image"))
@@ -146,6 +146,9 @@ func (s Step) listChange(change func(*http.Request, project.Project) error) http
 			return
 		}
 		sse := datastar.NewSSE(w, r)
+		// Closes the delete modal when the change came from it; what the
+		// change did, or why it was refused, shows in the list.
+		sse.MarshalAndPatchSignals(map[string]bool{"deleteOpen": false})
 		err := change(r, p)
 		switch {
 		case errors.Is(err, gallery.ErrImageInUse):
