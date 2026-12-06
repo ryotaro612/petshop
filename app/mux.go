@@ -15,6 +15,8 @@ import (
 	"github.com/ryotaro612/petshop/project/illustration/gallery"
 	"github.com/ryotaro612/petshop/project/illustration/retouch"
 	"github.com/ryotaro612/petshop/project/naming"
+	"github.com/ryotaro612/petshop/project/sheet"
+	"github.com/ryotaro612/petshop/project/sheet/reel"
 	"github.com/ryotaro612/petshop/project/video"
 	"github.com/ryotaro612/petshop/project/video/studio"
 	"github.com/ryotaro612/petshop/runpod"
@@ -56,6 +58,14 @@ func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slo
 	mux.Handle("POST /projects/{id}/videos/{video}/select", videos.NewSelectHandler())
 	mux.Handle("DELETE /projects/{id}/videos/{video}", videos.NewDeleteHandler())
 	mux.Handle("GET /videos/{video}", video.NewVideoHandler(videoStore))
+	frames := reel.NewStore(db, logger)
+	sheets := sheet.New(projects, frames)
+	mux.Handle("GET /projects/{id}/sheet", sheets.NewPageHandler())
+	mux.Handle("GET /projects/{id}/sheet/progress", sheets.NewProgressHandler())
+	mux.Handle("POST /projects/{id}/sheet/retry", sheets.NewRetryHandler())
+	mux.Handle("GET /projects/{id}/sheet/layout", sheets.NewLayoutHandler())
+	mux.Handle("GET /projects/{id}/sheet.png", sheets.NewDownloadHandler())
+	mux.Handle("GET /frames/{video}/{index}", sheet.NewFrameHandler(frames))
 	mux.Handle("GET /balance", NewBalancePageHandler())
 	mux.Handle("GET /v1/health", NewHealthHandler())
 	mux.Handle("GET /generate/estimate", NewEstimateHandler())

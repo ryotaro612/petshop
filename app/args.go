@@ -15,13 +15,18 @@ type Config struct {
 	DBPath   string
 	// RembgPath is the rembg command used to remove backgrounds.
 	RembgPath string
-	// FFmpegPath is the ffmpeg command used to take frames out of videos.
-	FFmpegPath string
+	// FFmpegPath is the ffmpeg command used to take frames out of videos, and
+	// FFprobePath the ffprobe command that comes with it, which reads a
+	// video's frame rate and size.
+	FFmpegPath  string
+	FFprobePath string
 	// RunpodAPIKey comes from RUNPOD_API_KEY, which op run sets from the
-	// 1Password reference in .env; never from a flag, which would show it in ps.
+	// 1Password reference in .env; never from a flag, which would show it in
+	// ps. It is not read with FakeRunpod.
 	RunpodAPIKey string
-	// FakeRunpod is the MP4 a fake Runpod returns for every video, so step 3
-	// sends no paid requests and needs no R2; empty sends them to Runpod.
+	// FakeRunpod is the MP4 a fake Runpod returns for every video. With it,
+	// the app also fakes Runpod's balance and R2, so it sends nothing outside
+	// and needs no secret; empty uses the real Runpod and R2.
 	FakeRunpod string
 	// R2Bucket is the Cloudflare R2 bucket step 3 lends images to Runpod from.
 	R2Bucket string
@@ -48,8 +53,9 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.StringVar(&c.DBPath, "db", "petshop.sqlite", "path to the SQLite file, created if it does not exist")
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, or its name on the PATH")
+	flags.StringVar(&c.FFprobePath, "ffprobe", "ffprobe", "path to the ffprobe command, which comes with ffmpeg, or its name on the PATH")
 	flags.StringVar(&c.R2Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required unless -fake-runpod)")
-	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video, instead of paid requests (make dev passes one)")
+	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video; the balance and R2 are faked too, so no secret is needed (make dev passes one)")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -74,17 +80,21 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	if c.FFmpegPath == "" {
 		return fail(fmt.Errorf("-ffmpeg must not be empty"))
 	}
+	if c.FFprobePath == "" {
+		return fail(fmt.Errorf("-ffprobe must not be empty"))
+	}
 	if c.R2Bucket == "" && c.FakeRunpod == "" {
 		return fail(fmt.Errorf("-r2-bucket must be set unless -fake-runpod is; make run passes R2_BUCKET"))
+	}
+	// The fakes take the place of Runpod and R2, so nothing needs a secret.
+	if c.FakeRunpod != "" {
+		return c, nil
 	}
 	c.RunpodAPIKey = getenv("RUNPOD_API_KEY")
 	if c.RunpodAPIKey == "" {
 		err := errors.New("RUNPOD_API_KEY is not set; start the app with make run or make dev, which read it from 1Password")
 		fmt.Fprintln(output, err)
 		return Config{}, err
-	}
-	if c.FakeRunpod != "" {
-		return c, nil
 	}
 	c.R2 = R2Credentials{AccountID: getenv("R2_ACCOUNT_ID"), KeyID: getenv("R2_ACCESS_KEY_ID"), Secret: getenv("R2_SECRET_ACCESS_KEY")}
 	if c.R2.AccountID == "" || c.R2.KeyID == "" || c.R2.Secret == "" {

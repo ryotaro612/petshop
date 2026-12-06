@@ -14,6 +14,7 @@ import (
 
 	"github.com/ryotaro612/petshop/app"
 	"github.com/ryotaro612/petshop/db"
+	"github.com/ryotaro612/petshop/project/sheet/reel"
 	"github.com/ryotaro612/petshop/project/video/studio"
 	"github.com/ryotaro612/petshop/r2"
 	"github.com/ryotaro612/petshop/runpod"
@@ -26,6 +27,10 @@ const shutdownDeadline = 30 * time.Second
 
 // videoPollInterval is how often the app asks Runpod about running videos.
 const videoPollInterval = 5 * time.Second
+
+// framePollInterval is how often the app looks for videos whose frames step
+// 4 asked for.
+const framePollInterval = 2 * time.Second
 
 // fakeQueued and fakeRunning are how long a job of the fake Runpod waits in
 // its queue and then runs, so the page shows both states.
@@ -67,6 +72,8 @@ func main() {
 	// Step 3's videos are collected in the background until the shutdown
 	// starts; the next start resumes the jobs still running.
 	go studio.NewWorker(db, logger, client, lender).Run(signaled, videoPollInterval)
+	// Step 4's frames are cut out in the background too, one video at a time.
+	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath, Rembg: c.RembgPath}).Run(signaled, framePollInterval)
 	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
@@ -90,10 +97,10 @@ func main() {
 	}
 }
 
-// videoLender returns where step 3 lends images to Runpod: the R2 bucket,
-// or with -fake-runpod, nowhere, with client's video requests sent to a fake
-// Runpod that lives until ctx is canceled. Balance requests still go to
-// Runpod.
+// videoLender returns where step 3 lends images to Runpod: the R2 bucket.
+// With -fake-runpod, it starts a fake Runpod and a fake R2 that live until
+// ctx is canceled, and points client and the bucket at them, so the app
+// sends nothing outside: videos, the balance and the lent images are faked.
 func videoLender(ctx context.Context, c app.Config, client *runpod.Client) (studio.Lender, error) {
 	if c.FakeRunpod == "" {
 		return r2.New(c.R2.AccountID, c.R2.KeyID, c.R2.Secret, c.R2Bucket)
@@ -102,7 +109,11 @@ func videoLender(ctx context.Context, c app.Config, client *runpod.Client) (stud
 	if err != nil {
 		return nil, err
 	}
-	client.PublicURL = server.URL
-	slog.Warn("fake Runpod: video requests are not sent to Runpod; every video is the same sample", "video", c.FakeRunpod)
-	return fake.Lender{}, nil
+	client.BaseURL, client.PublicURL = server.URL, server.URL
+	bucket, err := fake.StartBucket(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slog.Warn("fake Runpod and R2: nothing is sent to Runpod or R2; every video is the same sample, and the balance is made up", "video", c.FakeRunpod)
+	return r2.NewAt(bucket.Endpoint, false, "fake", "fake", "petshop")
 }

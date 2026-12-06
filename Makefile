@@ -31,8 +31,8 @@ assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(pa
 
 ##@ Development
 
-dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod, so videos are samples and nothing is billed
-	op run --env-file .env -- go tool air -- -fake-runpod $(fake_video) $(ARGS)
+dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod and R2, so it needs no secrets and nothing is billed
+	go tool air -- -fake-runpod $(fake_video) $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
