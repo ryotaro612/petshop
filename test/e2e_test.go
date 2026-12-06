@@ -638,8 +638,14 @@ func TestVideoStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	tile := page.Locator(".video-tile").Filter(playwright.LocatorFilterOptions{HasText: prompt})
-	if err := expect.Locator(tile).ToContainText("1080p · 3 s · seed 42"); err != nil {
+	if err := tile.Locator("cds-tab", playwright.LocatorLocatorOptions{HasText: "Properties"}).Click(); err != nil {
 		t.Fatal(err)
+	}
+	properties := tile.Locator("[id$='-panel-properties']")
+	for _, want := range []string{"1080p", "42"} {
+		if err := expect.Locator(properties).ToContainText(want); err != nil {
+			t.Error(err)
+		}
 	}
 	if in, ok := videoJobs.sent(prompt); !ok || in.Resolution != "1080p" || in.Seed != 42 {
 		t.Errorf("Generate sent %+v, %v; want the prompt at 1080p with seed 42", in, ok)
@@ -657,7 +663,9 @@ func TestVideoStep(t *testing.T) {
 	if err := expect.Locator(page.GetByLabel("Seed (optional)")).ToHaveValue("42"); err != nil {
 		t.Error(err)
 	}
-	if err := expect.Locator(page.GetByLabel("Prompt", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue(prompt); err != nil {
+	// The form's field, not a tile's Prompt tab panel, which its tab labels too.
+	field := page.Locator("#video-form").GetByLabel("Prompt", playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)})
+	if err := expect.Locator(field).ToHaveValue(prompt); err != nil {
 		t.Error(err)
 	}
 }
