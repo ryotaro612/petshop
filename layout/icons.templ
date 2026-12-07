@@ -40,3 +40,18 @@ templ TrashCan16(attrs templ.Attributes) {
 		<path d="M12 2H20V4H12z"></path>
 	</svg>
 }
+
+// Play16 is play (16), for an item that starts a video.
+templ Play16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+		<path d="M3.5,14C3.2,14,3,13.8,3,13.5v-11c0-0.2,0.1-0.3,0.2-0.4C3.4,2,3.6,2,3.8,2.1l9.5,5.5c0.2,0.1,0.3,0.4,0.2,0.7c0,0.1-0.1,0.1-0.2,0.2l-9.5,5.5C3.7,14,3.6,14,3.5,14z M4,3.4v9.3L12,8L4,3.4z"></path>
+	</svg>
+}
+
+// Pause16 is pause (16), for an item that stops a playing video.
+templ Pause16(attrs templ.Attributes) {
+	<svg { attrs... } focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+		<path d="M6,4v8H4V4H6 M6,3H4C3.4,3,3,3.4,3,4v8c0,0.6,0.4,1,1,1h2c0.6,0,1-0.4,1-1V4C7,3.4,6.6,3,6,3z"></path>
+		<path d="M12,4v8h-2V4H12 M12,3h-2C9.4,3,9,3.4,9,4v8c0,0.6,0.4,1,1,1h2c0.6,0,1-0.4,1-1V4C13,3.4,12.6,3,12,3z"></path>
+	</svg>
+}

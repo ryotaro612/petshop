@@ -12,7 +12,7 @@ The pet app accepts any frame count and cell size, and shows the character over 
 
 - **N1** The sidebar has two items: **Projects** and **Balance** (the Runpod balance). Projects has no submenu; the History page is removed.
 - **N2** The Projects item opens the **projects page**: one tile per project, sorted by last update (newest first), a search box that filters by project name, and a **plus** button that creates a project. No groups, tags or folders. Expect tens to hundreds of projects.
-- **N3** Each tile shows the project name and a preview: the video selected in step 3, or else the image selected in step 2. Sheets are not stored (S4.8), so they are not previewed.
+- **N3** Each tile shows the project name and a preview: the video selected in step 3, or else the image selected in step 2. The video is a still until it plays: while the pointer is over the tile, or from "Play video" in the tile's menu, which keeps it playing until "Pause video" and is the way to play it on a phone; the menu plays one tile's video at a time. Sheets are not stored (S4.8), so they are not previewed.
 - **N4** Clicking a tile opens the project at its furthest step.
 - **N5** A project can be deleted from the projects page, with a confirmation, because deletion removes all of its artifacts.
 - **N6** Inside a project, a step indicator shows the four steps; the user can go back to any completed step. Changing an earlier step keeps all later artifacts.

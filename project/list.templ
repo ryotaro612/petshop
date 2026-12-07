@@ -7,7 +7,9 @@ import "github.com/ryotaro612/petshop/layout"
 templ projectsBody(tiles templ.Component) {
 	@layout.Stylesheet("projects.css")
 	<h1 class="cds--type-heading-04">Projects</h1>
-	<div class="projects-toolbar" data-signals:q="''">
+	// $_playing, which stays in the browser, is the project whose preview a
+	// tile's menu started, or empty: one preview plays at a time.
+	<div class="projects-toolbar" data-signals="{q: '', _playing: ''}">
 		// Search and button share Carbon's md size (40 px), so they line up.
 		<cds-search
 			class="projects-search"
@@ -47,9 +49,18 @@ templ projectTilesMessage(text string) {
 // actions only in base tiles, and it holds two, opening the project and its
 // overflow menu. Delete sits in the menu as a danger item, so the grid does
 // not repeat a destructive button on every tile. The preview shows the
-// project's selected video, or else its selected image.
+// project's selected video, or else its selected image. The video plays
+// while the pointer is over the tile, and the menu's "Play video" keeps it
+// playing, which is the way to play it on a phone, where nothing hovers.
 templ projectTile(p Project) {
-	<article id={ projectTileID(p.ProjectID) } class="project-tile">
+	<article
+		id={ projectTileID(p.ProjectID) }
+		class="project-tile"
+		if p.PreviewVideoID != "" {
+			data-on:mouseenter={ playPreview }
+			data-on:mouseleave={ "$_playing === '" + p.ProjectID + "' || el.querySelector('video').pause()" }
+		}
+	>
 		<a
 			class="project-tile-open"
 			href={ templ.URL(NamePath(p.ProjectID)) }
@@ -60,8 +71,16 @@ templ projectTile(p Project) {
 				// or else its selected image. Both are decorative beside the name.
 				if p.PreviewVideoID != "" {
 					// #t asks for a frame just after the start, so the still shows
-					// without playing; the tile is a link, so it has no controls.
-					<video src={ "/videos/" + p.PreviewVideoID + "#t=0.1" } muted playsinline preload="metadata" aria-hidden="true"></video>
+					// until it plays; the tile is a link, so it has no controls.
+					<video
+						src={ "/videos/" + p.PreviewVideoID + "#t=0.1" }
+						muted
+						loop
+						playsinline
+						preload="metadata"
+						aria-hidden="true"
+						data-effect={ "$_playing === '" + p.ProjectID + "' ? el.play().catch(() => {}) : el.pause()" }
+					></video>
 				} else if p.PreviewImageID != "" {
 					<img src={ "/images/" + p.PreviewImageID } alt=""/>
 				} else {
@@ -77,6 +96,18 @@ templ projectTile(p Project) {
 			// is a plain item: opening the menu focuses it, and the danger kind
 			// would turn it red at once; the danger modal marks the risk instead.
 			<cds-menu>
+				if p.PreviewVideoID != "" {
+					// First, as the item used most; it turns into Pause while
+					// its video plays.
+					<cds-menu-item
+						label="Play video"
+						data-attr:label={ "$_playing === '" + p.ProjectID + "' ? 'Pause video' : 'Play video'" }
+						data-on:click={ "$_playing = $_playing === '" + p.ProjectID + "' ? '' : '" + p.ProjectID + "'" }
+					>
+						@layout.Play16(templ.Attributes{"slot": "render-icon", "data-show": "$_playing !== '" + p.ProjectID + "'"})
+						@layout.Pause16(templ.Attributes{"slot": "render-icon", "data-show": "$_playing === '" + p.ProjectID + "'", "style": "display: none"})
+					</cds-menu-item>
+				}
 				<cds-menu-item
 					label="Delete"
 					data-path={ "/projects/" + p.ProjectID }
@@ -89,3 +120,7 @@ templ projectTile(p Project) {
 		</cds-overflow-menu>
 	</article>
 }
+
+// playPreview starts the tile's video; a play that a quick pause interrupts
+// is not an error.
+const playPreview = "el.querySelector('video').play().catch(() => {})"

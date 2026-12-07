@@ -74,10 +74,12 @@ func TestProjectTilePreview(t *testing.T) {
 		name  string
 		setup []string
 		want  string
+		// play reports whether the tile's menu offers to play the preview.
+		play bool
 	}{
 		{name: "nothing selected", setup: steps[:1], want: "No image yet"},
 		{name: "a selected image", setup: steps[:2], want: `<img src="/images/` + imageID + `"`},
-		{name: "a selected video too", setup: steps, want: `<video src="/videos/` + videoID + `#t=0.1"`},
+		{name: "a selected video too", setup: steps, want: `<video src="/videos/` + videoID + `#t=0.1"`, play: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -98,6 +100,9 @@ func TestProjectTilePreview(t *testing.T) {
 
 			if !strings.Contains(body, tt.want) {
 				t.Errorf("GET / with %s: the tile's preview is missing %q:\n%s", tt.name, tt.want, body)
+			}
+			if got := strings.Contains(body, `label="Play video"`); got != tt.play {
+				t.Errorf("GET / with %s: the tile's menu offers Play video = %t, want %t", tt.name, got, tt.play)
 			}
 		})
 	}
