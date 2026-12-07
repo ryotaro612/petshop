@@ -33,7 +33,7 @@ Steps 2 and 3 were merged on 2026-12-05: one page takes an upload, edits it opti
 - **S2.4** The user sees the result of the chosen edits before saving, because a flaw here is repeated in every paid video.
 - **S2.5** The image keeps its original framing (no cropping to the character).
 - **S2.6** Saving stores only the result of the chosen edits, not the original upload. Until then the app keeps the upload and the result of each combination of edits tried (at most four), so switching back is instant and a restart loses nothing; choosing another file, removing it, or saving deletes them, so the same result is not saved twice.
-- **S2.7** The page lists the project's stored images with previews; the user can delete any of them except one that step 3 generated videos from (S3.4), and selects one as the input for step 3. Images belong to one project and are deleted with it.
+- **S2.7** The page lists the project's stored images with previews; the user can download any of them from its tile's menu, delete any of them except one that step 3 generated videos from (S3.4), and selects one as the input for step 3. Images belong to one project and are deleted with it.
 
 ### Step 3: Video
 

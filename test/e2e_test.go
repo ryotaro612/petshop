@@ -447,8 +447,22 @@ func TestImageStep(t *testing.T) {
 	if err := expect.Locator(page.Locator("#project-images")).ToContainText("Selected for the video"); err != nil {
 		t.Error(err)
 	}
+	// The menu's Download saves the image under its own name.
+	options := page.Locator("#project-images .image-tile").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Options"})
+	if err := options.Click(); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := page.ExpectDownload(func() error {
+		return page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Download"}).Click()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := saved.SuggestedFilename(), "dot.png"; got != want {
+		t.Errorf("Download in an image tile's menu saved %q, want %q", got, want)
+	}
 	// Delete asks first in the danger modal, which closes once the image is gone.
-	if err := page.Locator("#project-images .image-tile").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Options"}).Click(); err != nil {
+	if err := options.Click(); err != nil {
 		t.Fatal(err)
 	}
 	if err := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"}).Click(); err != nil {

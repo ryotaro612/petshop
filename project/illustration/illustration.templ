@@ -36,7 +36,7 @@ templ imageList(p project.Project, images []gallery.Image, selected, problem str
 					<img src={ "/images/" + img.ImageID } alt={ img.Name }/>
 					<div class="image-tile-actions">
 						// Choosing the image is the tile's main action, so it stays visible;
-						// Delete sits in the overflow menu, as on the project tiles.
+						// Download and Delete sit in the overflow menu, as on the project tiles.
 						if img.ImageID == selected {
 							<cds-tag type="green" size="sm">Selected for the video</cds-tag>
 						} else {
@@ -45,6 +45,10 @@ templ imageList(p project.Project, images []gallery.Image, selected, problem str
 						<cds-overflow-menu class="image-tile-menu" size="sm" enable-v12-overflowmenu menu-alignment="bottom-end">
 							@layout.OverflowMenuVertical16(templ.Attributes{"slot": "icon", "class": "cds--overflow-menu__icon"})
 							<cds-menu>
+								// Before Delete, so opening the menu focuses the harmless item.
+								<cds-menu-item label="Download" data-href={ "/images/" + img.ImageID } data-name={ img.Name } data-on:click={ download }>
+									@layout.Download16(templ.Attributes{"slot": "render-icon"})
+								</cds-menu-item>
 								<cds-menu-item label="Delete" data-path={ Path(p.ProjectID) + "/" + img.ImageID } data-name={ img.Name } data-on:click={ project.AskDelete }>
 									@layout.TrashCan16(templ.Attributes{"slot": "render-icon"})
 								</cds-menu-item>
@@ -63,3 +67,8 @@ templ listMessage(text string) {
 		<cds-inline-notification kind="error" hide-close-button title="Could not show the images" subtitle={ text }></cds-inline-notification>
 	</section>
 }
+
+// download saves the file a menu item names in data-href under the name in
+// data-name. A menu item cannot be a link, so the click follows a link made
+// for it; the values stay in attributes, so a name needs no escaping.
+const download = "Object.assign(document.createElement('a'), {href: el.dataset.href, download: el.dataset.name}).click()"
