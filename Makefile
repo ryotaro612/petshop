@@ -9,8 +9,6 @@ PYTHON ?= python3
 REMBG_DEVICE ?= cpu
 # The Cloudflare R2 bucket step 3 lends images to Runpod from, passed as -r2-bucket, e.g. make run R2_BUCKET=petshop.
 R2_BUCKET ?=
-# The MP4 make dev's fake Runpod returns for every video: MDN's CC0 sample clip.
-FAKE_VIDEO_URL ?= https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
 # The SQLite file make dev keeps its data in, apart from production's, e.g. make dev DEV_DB=tmp/try.sqlite.
 DEV_DB ?= dev.sqlite
 # Flags for the app in make dev and make run, e.g. make dev ARGS="-port 9000".
@@ -21,6 +19,8 @@ venv := .venv
 # The rembg command the app runs (its -rembg flag defaults to this path).
 rembg := $(venv)/bin/rembg
 # Where make dev keeps the fake Runpod's MP4 (tmp/ and *.mp4 are not committed).
+# The MP4 make dev's fake Runpod returns for every video, made with ffmpeg: 3 seconds at 24 fps like WAN 2.5's, a box
+# that moves in a loop on a flat chroma key, so step 4 can cut its frames out.
 fake_video := tmp/fake-video.mp4
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
 rembg_model := $(HOME)/.rembg/models/bria-rmbg/bria-rmbg.onnx
@@ -53,7 +53,8 @@ clean: ## remove everything the build generates or installs in the repository (k
 
 $(fake_video):
 	mkdir -p $(@D)
-	curl -fsSL -o $@ $(FAKE_VIDEO_URL)
+	ffmpeg -v error -y -f lavfi -i color=c=0x00FF00:s=480x832:r=24:d=3 -f lavfi -i color=c=0xC04040:s=160x320:r=24:d=3 \
+		-filter_complex "overlay=x='160+80*sin(2*PI*t/3)':y='256+60*sin(4*PI*t/3)'" -c:v libx264 -pix_fmt yuv420p $@
 
 %_templ.go: %.templ
 	go tool templ generate -f $<
