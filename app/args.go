@@ -1,11 +1,13 @@
 package app
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
+
+	"github.com/ryotaro612/petshop/r2"
 )
 
 // Config holds the settings read from the command line and the environment.
@@ -23,20 +25,25 @@ type Config struct {
 	RunpodAPIKey string
 	// FakeRunpod is the MP4 a fake Runpod returns for every video; empty uses the real Runpod and R2.
 	FakeRunpod string
-	// R2Bucket is the Cloudflare R2 bucket step 3 lends images to Runpod from.
-	R2Bucket string
-	// R2 holds the R2 account and API token, read from the environment like the Runpod key.
-	R2 R2Credentials
-}
-
-// R2Credentials sign the app's requests to Cloudflare R2.
-type R2Credentials struct {
-	AccountID, KeyID, Secret string
+	// R2 is the bucket step 3 lends images to Runpod from (-r2-bucket), with its account and token from the environment.
+	R2 r2.Config
+	// ShutdownDeadline bounds work in progress after Ctrl-C; air waits a little longer (kill_delay in .air.toml).
+	ShutdownDeadline time.Duration
+	// VideoPollInterval is how often the app asks Runpod about running videos.
+	VideoPollInterval time.Duration
+	// FramePollInterval is how often the app looks for videos whose frames step 4 asked for.
+	FramePollInterval time.Duration
+	// FakeQueued is how long a job of the fake Runpod waits in its queue, so the page shows that state.
+	FakeQueued time.Duration
+	// FakeRunning is how long a job of the fake Runpod then runs.
+	FakeRunning time.Duration
 }
 
 // ParseArgs reads the flags and, through getenv, the environment; it writes errors and usage to output.
 func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Config, error) {
-	var c Config
+	// The durations have no flag: nothing has needed to change them at start.
+	c := Config{ShutdownDeadline: 30 * time.Second, VideoPollInterval: 5 * time.Second, FramePollInterval: 2 * time.Second,
+		FakeQueued: 5 * time.Second, FakeRunning: 10 * time.Second}
 	flags := flag.NewFlagSet("petshop", flag.ContinueOnError)
 	flags.SetOutput(output)
 	flags.TextVar(&c.LogLevel, "log-level", slog.LevelInfo, "logging level: debug, info, warn or error")
@@ -45,7 +52,7 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, which removes a video's sound and takes its frames out, or its name on the PATH")
 	flags.StringVar(&c.FFprobePath, "ffprobe", "ffprobe", "path to the ffprobe command, which comes with ffmpeg, or its name on the PATH")
-	flags.StringVar(&c.R2Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required unless -fake-runpod)")
+	flags.StringVar(&c.R2.Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required unless -fake-runpod)")
 	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video; the balance and R2 are faked too, so no secret is needed (make dev passes one)")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
@@ -61,37 +68,26 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	if c.Port < 1 || c.Port > 65535 {
 		return fail(fmt.Errorf("invalid port %d: must be 1-65535", c.Port))
 	}
-	// An empty path would make SQLite open a temporary database.
-	if c.DBPath == "" {
-		return fail(fmt.Errorf("-db must not be empty"))
+	// An empty -db would make SQLite open a temporary database.
+	for _, path := range [][2]string{{"db", c.DBPath}, {"rembg", c.RembgPath}, {"ffmpeg", c.FFmpegPath}, {"ffprobe", c.FFprobePath}} {
+		if path[1] == "" {
+			return fail(fmt.Errorf("-%s must not be empty", path[0]))
+		}
 	}
-	if c.RembgPath == "" {
-		return fail(fmt.Errorf("-rembg must not be empty"))
-	}
-	if c.FFmpegPath == "" {
-		return fail(fmt.Errorf("-ffmpeg must not be empty"))
-	}
-	if c.FFprobePath == "" {
-		return fail(fmt.Errorf("-ffprobe must not be empty"))
-	}
-	if c.R2Bucket == "" && c.FakeRunpod == "" {
+	if c.R2.Bucket == "" && c.FakeRunpod == "" {
 		return fail(fmt.Errorf("-r2-bucket must be set unless -fake-runpod is; make run passes R2_BUCKET"))
 	}
 	// The fakes take the place of Runpod and R2, so nothing needs a secret.
 	if c.FakeRunpod != "" {
 		return c, nil
 	}
-	c.RunpodAPIKey = getenv("RUNPOD_API_KEY")
-	if c.RunpodAPIKey == "" {
-		err := errors.New("RUNPOD_API_KEY is not set; set it in the environment before make run, or use make dev, which needs no key")
-		fmt.Fprintln(output, err)
-		return Config{}, err
+	for _, name := range []string{"RUNPOD_API_KEY", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"} {
+		if getenv(name) == "" {
+			err := fmt.Errorf("%s is not set; set it in the environment before make run, or use make dev, which needs no secret", name)
+			fmt.Fprintln(output, err)
+			return Config{}, err
+		}
 	}
-	c.R2 = R2Credentials{AccountID: getenv("R2_ACCOUNT_ID"), KeyID: getenv("R2_ACCESS_KEY_ID"), Secret: getenv("R2_SECRET_ACCESS_KEY")}
-	if c.R2.AccountID == "" || c.R2.KeyID == "" || c.R2.Secret == "" {
-		err := errors.New("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be set; set them in the environment before make run, or use make dev, which needs none")
-		fmt.Fprintln(output, err)
-		return Config{}, err
-	}
+	c.RunpodAPIKey, c.R2.AccountID, c.R2.KeyID, c.R2.Secret = getenv("RUNPOD_API_KEY"), getenv("R2_ACCOUNT_ID"), getenv("R2_ACCESS_KEY_ID"), getenv("R2_SECRET_ACCESS_KEY")
 	return c, nil
 }

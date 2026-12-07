@@ -22,10 +22,19 @@ type Bucket struct {
 	name   string
 }
 
-// New returns the bucket name of the account accountID, signed in with an
-// API token's access key id and secret.
-func New(accountID, keyID, secret, name string) (Bucket, error) {
-	return NewAt(accountID+".r2.cloudflarestorage.com", true, keyID, secret, name)
+// Config names a bucket of a Cloudflare account and the API token that signs requests to it.
+type Config struct {
+	Bucket, AccountID, KeyID, Secret string
+}
+
+// String leaves the token out, so a printed or logged Config does not show it.
+func (c Config) String() string {
+	return fmt.Sprintf("{Bucket:%s AccountID:%s KeyID:hidden Secret:hidden}", c.Bucket, c.AccountID)
+}
+
+// New returns the bucket c names.
+func New(c Config) (Bucket, error) {
+	return NewAt(c.AccountID+".r2.cloudflarestorage.com", true, c.KeyID, c.Secret, c.Bucket)
 }
 
 // NewAt returns the bucket name on the S3-compatible server at endpoint, a

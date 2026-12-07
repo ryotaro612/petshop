@@ -11,6 +11,6 @@ tmp_dir = "bin"
   exclude_regex = ["_templ\\.go$"]
   # Stop the app with Ctrl-C's signal so it shuts down gracefully, and give it
   # 32 s (a number under 1 ms counts as milliseconds), past its 30 s deadline
-  # (shutdownDeadline in main.go).
+  # (ShutdownDeadline in app/args.go).
   send_interrupt = true
   kill_delay = 32000

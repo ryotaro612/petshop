@@ -4,6 +4,9 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
+
+	"github.com/ryotaro612/petshop/r2"
 )
 
 // secrets are the environment variables production needs.
@@ -33,7 +36,8 @@ var bucket = []string{"-r2-bucket", "petshop"}
 func TestParseArgs(t *testing.T) {
 	t.Parallel()
 	defaults := Config{LogLevel: slog.LevelInfo, Port: 8790, DBPath: "petshop.sqlite", RembgPath: ".venv/bin/rembg", FFmpegPath: "ffmpeg", FFprobePath: "ffprobe", RunpodAPIKey: "test-key",
-		R2Bucket: "petshop", R2: R2Credentials{AccountID: "test-account", KeyID: "test-key-id", Secret: "test-secret"}}
+		R2:               r2.Config{Bucket: "petshop", AccountID: "test-account", KeyID: "test-key-id", Secret: "test-secret"},
+		ShutdownDeadline: 30 * time.Second, VideoPollInterval: 5 * time.Second, FramePollInterval: 2 * time.Second, FakeQueued: 5 * time.Second, FakeRunning: 10 * time.Second}
 	with := func(change func(*Config)) Config {
 		c := defaults
 		change(&c)
