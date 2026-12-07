@@ -15,25 +15,17 @@ type Config struct {
 	DBPath   string
 	// RembgPath is the rembg command used to remove backgrounds.
 	RembgPath string
-	// FFmpegPath is the ffmpeg command used to take the sound and the frames
-	// out of videos, and
-	// FFprobePath the ffprobe command that comes with it, which reads a
-	// video's frame rate and size.
-	FFmpegPath  string
+	// FFmpegPath is the ffmpeg command that takes the sound and the frames out of videos.
+	FFmpegPath string
+	// FFprobePath is the ffprobe command that reads a video's frame rate and size.
 	FFprobePath string
-	// RunpodAPIKey comes from RUNPOD_API_KEY, which the caller sets in the
-	// environment (see README.md); never from a flag, which would show it in
-	// ps. It is not read with FakeRunpod.
+	// RunpodAPIKey comes from RUNPOD_API_KEY, never from a flag, which ps would show.
 	RunpodAPIKey string
-	// FakeRunpod is the MP4 a fake Runpod returns for every video. With it,
-	// the app also fakes Runpod's balance and R2, so it sends nothing outside
-	// and needs no secret; empty uses the real Runpod and R2.
+	// FakeRunpod is the MP4 a fake Runpod returns for every video; empty uses the real Runpod and R2.
 	FakeRunpod string
 	// R2Bucket is the Cloudflare R2 bucket step 3 lends images to Runpod from.
 	R2Bucket string
-	// R2 holds the R2 account and API token, from R2_ACCOUNT_ID,
-	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, which the caller sets like the
-	// Runpod key.
+	// R2 holds the R2 account and API token, read from the environment like the Runpod key.
 	R2 R2Credentials
 }
 
@@ -42,9 +34,7 @@ type R2Credentials struct {
 	AccountID, KeyID, Secret string
 }
 
-// ParseArgs reads the command-line flags (without the program name) and the
-// environment through getenv (os.Getenv in main). Like the flag package, it
-// writes errors and usage to output itself.
+// ParseArgs reads the flags and, through getenv, the environment; it writes errors and usage to output.
 func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Config, error) {
 	var c Config
 	flags := flag.NewFlagSet("petshop", flag.ContinueOnError)
