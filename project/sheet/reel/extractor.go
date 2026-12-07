@@ -145,18 +145,58 @@ func (e Extractor) extract(ctx context.Context, videoID string) error {
 }
 
 // keyFilter is the ffmpeg filter that makes key transparent. The similarity
-// (0.13) and blend (0.06) were chosen on a real WAN 2.5 video: no fringe of
-// the key color stayed on hair or outlines. despill takes the key's tint off
-// the edges that remain, and knows only green and blue screens (S4.3).
+// (0.13) and blend (0.06) were chosen on a real WAN 2.5 video. The video's
+// compression also smears the key into the character's outline, which
+// chromakey leaves opaque, so unmix takes it out afterwards (S4.3).
 func keyFilter(key color.NRGBA) string {
-	filter := fmt.Sprintf("chromakey=0x%02X%02X%02X:0.13:0.06", key.R, key.G, key.B)
-	switch {
-	case key.G > key.R && key.G > key.B:
-		filter += ",despill=type=green"
-	case key.B > key.R && key.B > key.G:
-		filter += ",despill=type=blue"
+	return fmt.Sprintf("chromakey=0x%02X%02X%02X:0.13:0.06", key.R, key.G, key.B) + unmix(key) + ",format=rgba"
+}
+
+// tintTolerance is how far a pixel may lean toward the key before unmix
+// treats it as mixed with the key, so the character's own cool or warm
+// shades stay as they are.
+const tintTolerance = 8
+
+// unmix is the ffmpeg filter that takes what is left of key out of each
+// pixel, for a key of any color; ffmpeg's despill knows only green and blue,
+// and left a blue line around a character on a cyan key. A pixel's share of
+// the key is how far its channels that are high in the key stand above the
+// others, against how far they do in the key itself: that share of the key
+// is subtracted, and the pixel becomes transparent by as much. It is empty
+// for a key without a tint.
+func unmix(key color.NRGBA) string {
+	values := [3]int{int(key.R), int(key.G), int(key.B)}
+	planes := [3]string{"r(X,Y)", "g(X,Y)", "b(X,Y)"}
+	middle := (slices.Max(values[:]) + slices.Min(values[:])) / 2
+	var high, low []string
+	keyHigh, keyLow := 255, 0
+	for i, value := range values {
+		if value > middle {
+			high, keyHigh = append(high, planes[i]), min(keyHigh, value)
+		} else {
+			low, keyLow = append(low, planes[i]), max(keyLow, value)
+		}
 	}
-	return filter + ",format=rgba"
+	if len(high) == 0 || keyHigh-keyLow <= tintTolerance {
+		return ""
+	}
+	share := fmt.Sprintf("min(1,max(0,%s-%s-%d)/%d)",
+		nest("min", high), nest("max", low), tintTolerance, keyHigh-keyLow-tintTolerance)
+	filter := ",format=gbrap,geq="
+	for i, name := range []string{"r", "g", "b"} {
+		// The division restores the character's own color, which the key
+		// diluted; its floor keeps a pixel that is almost all key finite.
+		filter += fmt.Sprintf("%s='clip((%s-%s*%d)/max(1-%s,0.05),0,255)':", name, planes[i], share, values[i], share)
+	}
+	return filter + fmt.Sprintf("a='alpha(X,Y)*(1-%s)'", share)
+}
+
+// nest folds ffmpeg's two-argument min or max over one or two expressions.
+func nest(function string, expressions []string) string {
+	if len(expressions) == 1 {
+		return expressions[0]
+	}
+	return function + "(" + strings.Join(expressions, ",") + ")"
 }
 
 // background returns the flat color around the edge of the frame in the PNG,
