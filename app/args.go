@@ -34,17 +34,12 @@ type Config struct {
 	VideoPollInterval time.Duration
 	// FramePollInterval is how often the app looks for videos whose frames step 4 asked for.
 	FramePollInterval time.Duration
-	// FakeQueued is how long a job of the fake Runpod waits in its queue, so the page shows that state.
-	FakeQueued time.Duration
-	// FakeRunning is how long a job of the fake Runpod then runs.
-	FakeRunning time.Duration
 }
 
 // ParseArgs reads the flags and, through getenv, the environment; it writes errors and usage to output.
 func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Config, error) {
 	// The durations have no flag: nothing has needed to change them at start.
-	c := Config{ShutdownDeadline: 30 * time.Second, VideoPollInterval: 5 * time.Second, FramePollInterval: 2 * time.Second,
-		FakeQueued: 5 * time.Second, FakeRunning: 10 * time.Second}
+	c := Config{ShutdownDeadline: 30 * time.Second, VideoPollInterval: 5 * time.Second, FramePollInterval: 2 * time.Second}
 	flags := flag.NewFlagSet("petshop", flag.ContinueOnError)
 	flags.SetOutput(output)
 	flags.TextVar(&c.LogLevel, "log-level", slog.LevelInfo, "logging level: debug, info, warn or error")
