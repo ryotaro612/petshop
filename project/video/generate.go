@@ -36,7 +36,7 @@ func (s Step) NewGenerateHandler() http.Handler {
 		case errors.Is(err, studio.ErrNoImage):
 			sse.PatchElementTempl(formNotice(notice{generateFailed, "Select an image for the video in step 2 first."}))
 			return
-		case errors.Is(err, studio.ErrLend):
+		case errors.Is(err, studio.ErrUpload):
 			sse.PatchElementTempl(formNotice(notice{generateFailed, "Could not upload the image to R2 for Runpod. Check the R2 settings, then try again."}))
 			return
 		case errors.Is(err, studio.ErrRefused):

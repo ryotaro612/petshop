@@ -35,7 +35,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Answer errors with `errorpage.Serve(w, r, status)`, not `http.Error` or `http.NotFound`, so the user sees the 4xx or 5xx page; it answers a Datastar request with status 200, because Datastar applies only successful responses.
 - Answer 404 only when a store reports that the thing does not exist (`project.ErrNotFound`, or `errNotFound` in a step's store) and 500 for any other store error, as `project.Load` does, because a 404 page tells the user the thing was deleted.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
-- Lend images to Runpod through presigned Cloudflare R2 URLs (`r2.Bucket.Lend`), because image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide; the app's own copies stay in SQLite.
+- Upload each image Runpod needs to Cloudflare R2 and give Runpod a presigned URL to it (`r2.Bucket.Upload`), because image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide; the app's own copies stay in SQLite.
 - Give a URL that the browser may keep for good (`Cache-Control: immutable`) a version that changes when its content is made again, as step 4's frame URLs do (`?v=`), because a browser kept showing the frames of an earlier extraction at the same URL.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.

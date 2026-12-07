@@ -1,7 +1,7 @@
 // Package studio is step 3's internal logic, apart from its pages: the video
 // requests a project sends to Runpod, the worker that collects their videos,
-// the videos themselves with the one selected for step 4, and the images lent
-// to Runpod. Package video serves it over HTTP.
+// the videos themselves with the one selected for step 4, and the images uploaded
+// for Runpod. Package video serves it over HTTP.
 package studio
 
 import (

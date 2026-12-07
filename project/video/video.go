@@ -23,9 +23,9 @@ type Step struct {
 }
 
 // New returns step 3, keeping its videos in videos, generating them through
-// client, and lending the source image to Runpod through lender.
-func New(projects project.Store, videos studio.Store, client runpod.Client, lender studio.Lender) Step {
-	return Step{projects: projects, videos: videos, generator: studio.NewGenerator(videos, client, lender)}
+// client, and uploading the source image for Runpod through uploader.
+func New(projects project.Store, videos studio.Store, client runpod.Client, uploader studio.Uploader) Step {
+	return Step{projects: projects, videos: videos, generator: studio.NewGenerator(videos, client, uploader)}
 }
 
 // Path is step 3's page for the project with id.

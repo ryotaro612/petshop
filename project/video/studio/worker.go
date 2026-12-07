@@ -13,12 +13,12 @@ import (
 
 // Worker collects the videos Runpod generates in the background, so the user
 // can leave the page, and resumes after a restart from the jobs in the
-// database (S3.7). It also removes the images lent to Runpod once their jobs
+// database (S3.7). It also removes the images uploaded for Runpod once their jobs
 // have finished.
 type Worker struct {
-	videos Store
-	runpod runpod.Client
-	lender Lender
+	videos   Store
+	runpod   runpod.Client
+	uploader Uploader
 	// ffmpeg is the ffmpeg command, which takes the sound out of a video.
 	ffmpeg string
 	logger *slog.Logger
@@ -26,9 +26,9 @@ type Worker struct {
 
 // NewWorker returns a Worker that polls Runpod through client for the videos
 // in db, takes their sound out with the ffmpeg command, and removes the
-// images lender lent.
-func NewWorker(db *sqlx.DB, logger *slog.Logger, client runpod.Client, lender Lender, ffmpeg string) Worker {
-	return Worker{videos: NewStore(db, logger), runpod: client, lender: lender, ffmpeg: ffmpeg, logger: logger}
+// images uploader uploaded.
+func NewWorker(db *sqlx.DB, logger *slog.Logger, client runpod.Client, uploader Uploader, ffmpeg string) Worker {
+	return Worker{videos: NewStore(db, logger), runpod: client, uploader: uploader, ffmpeg: ffmpeg, logger: logger}
 }
 
 // Run polls every interval until ctx is canceled.
@@ -46,7 +46,7 @@ func (w Worker) Run(ctx context.Context, interval time.Duration) {
 }
 
 // Poll checks each running video's job once, storing Runpod's answer and a
-// finished video, then removes the lent images Runpod no longer needs.
+// finished video, then removes the uploaded images Runpod no longer needs.
 func (w Worker) Poll(ctx context.Context) {
 	jobs, err := w.videos.running(ctx)
 	if err != nil {
@@ -58,7 +58,7 @@ func (w Worker) Poll(ctx context.Context) {
 	w.removeRead(ctx)
 }
 
-// removeRead removes from the bucket each lent image Runpod no longer
+// removeRead removes from the bucket each uploaded image Runpod no longer
 // needs. A failed removal is logged and retried on the next poll.
 func (w Worker) removeRead(ctx context.Context) {
 	keys, err := w.videos.readKeys(ctx)
@@ -66,8 +66,8 @@ func (w Worker) removeRead(ctx context.Context) {
 		return
 	}
 	for _, key := range keys {
-		if err := w.lender.Remove(ctx, key); err != nil {
-			w.logger.WarnContext(ctx, "remove lent image", "key", key, "err", err)
+		if err := w.uploader.Remove(ctx, key); err != nil {
+			w.logger.WarnContext(ctx, "remove uploaded image", "key", key, "err", err)
 			continue
 		}
 		w.videos.removed(ctx, key)

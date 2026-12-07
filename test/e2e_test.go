@@ -71,7 +71,7 @@ func run(m *testing.M) int {
 	client.BaseURL = fakeRunpod.URL
 	client.PublicURL = fakeRunpod.URL
 	// TestMain has no t.Context(); the server lives until run returns.
-	sut := httptest.NewServer(app.NewMux(client, videotest.NewLender("https://r2.example"), db, slog.New(slog.DiscardHandler), "rembg", filepath.Join(dir, "frames")))
+	sut := httptest.NewServer(app.NewMux(client, videotest.NewUploader("https://r2.example"), db, slog.New(slog.DiscardHandler), "rembg", filepath.Join(dir, "frames")))
 	defer sut.Close()
 	baseURL = sut.URL
 

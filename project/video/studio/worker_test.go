@@ -30,7 +30,7 @@ func TestWorkerKeepsVideoWhenSoundCannotBeRemoved(t *testing.T) {
 	f := newFixture(t)
 	id := f.generated(t)
 	f.runpod.Complete(0.3)
-	sut := NewWorker(f.db, slog.New(slog.DiscardHandler), f.runpod.Client(), f.lender, "/nonexistent/ffmpeg")
+	sut := NewWorker(f.db, slog.New(slog.DiscardHandler), f.runpod.Client(), f.uploader, "/nonexistent/ffmpeg")
 
 	sut.Poll(t.Context())
 
@@ -62,8 +62,8 @@ func TestWorkerRemovesImage(t *testing.T) {
 
 			f.worker.Poll(t.Context())
 
-			if _, lent := f.lender.Lent(key); lent == tt.removed {
-				t.Errorf("after a poll of a %s, the bucket has %s: %v, want %v", tt.name, key, lent, !tt.removed)
+			if _, uploaded := f.uploader.Uploaded(key); uploaded == tt.removed {
+				t.Errorf("after a poll of a %s, the bucket has %s: %v, want %v", tt.name, key, uploaded, !tt.removed)
 			}
 		})
 	}
@@ -77,9 +77,9 @@ func TestWorkerRemovesImageOfRefusedRequest(t *testing.T) {
 		removed bool
 	}{
 		// The request may still be on its way to Runpod.
-		{name: "just lent", age: "-1 minute", removed: false},
+		{name: "just uploaded", age: "-1 minute", removed: false},
 		// Its URL has expired, so Runpod can no longer read it.
-		{name: "lent two hours ago", age: "-2 hours", removed: true},
+		{name: "uploaded two hours ago", age: "-2 hours", removed: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,8 +97,8 @@ func TestWorkerRemovesImageOfRefusedRequest(t *testing.T) {
 
 			f.worker.Poll(t.Context())
 
-			if _, lent := f.lender.Lent(key); lent == tt.removed {
-				t.Errorf("after a poll, the image of a request Runpod refused, %s, is in the bucket: %v, want %v", tt.name, lent, !tt.removed)
+			if _, uploaded := f.uploader.Uploaded(key); uploaded == tt.removed {
+				t.Errorf("after a poll, the image of a request Runpod refused, %s, is in the bucket: %v, want %v", tt.name, uploaded, !tt.removed)
 			}
 		})
 	}
@@ -112,7 +112,7 @@ func TestWorkerRemovesImageOfCompletedJob(t *testing.T) {
 
 	f.worker.Poll(t.Context())
 
-	if _, lent := f.lender.Lent(key); lent {
+	if _, uploaded := f.uploader.Uploaded(key); uploaded {
 		t.Errorf("after the job completed, the bucket still has %s", key)
 	}
 }
@@ -129,7 +129,7 @@ func TestWorkerRemovesImageOnceItsURLExpired(t *testing.T) {
 
 	f.worker.Poll(t.Context())
 
-	if _, lent := f.lender.Lent(key); lent {
-		t.Errorf("two hours after it was lent, the bucket still has %s", key)
+	if _, uploaded := f.uploader.Uploaded(key); uploaded {
+		t.Errorf("two hours after it was uploaded, the bucket still has %s", key)
 	}
 }

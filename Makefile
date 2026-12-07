@@ -7,7 +7,7 @@ DATASTAR_VERSION ?= v1.0.5
 PYTHON ?= python3
 # rembg's ONNX runtime: cpu, or gpu for NVIDIA CUDA (Linux and Windows only; on macOS it installs no runtime).
 REMBG_DEVICE ?= cpu
-# The Cloudflare R2 bucket step 3 lends images to Runpod from, passed as -r2-bucket, e.g. make run R2_BUCKET=petshop.
+# The Cloudflare R2 bucket step 3 uploads images to for Runpod, passed as -r2-bucket, e.g. make run R2_BUCKET=petshop.
 R2_BUCKET ?=
 # The SQLite file make dev keeps its data in, apart from production's, e.g. make dev DEV_DB=tmp/try.sqlite.
 DEV_DB ?= dev.sqlite

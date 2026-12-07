@@ -39,23 +39,23 @@ const recordTimeout = 30 * time.Second
 
 // Generator sends video requests to Runpod.
 type Generator struct {
-	videos Store
-	runpod runpod.Client
-	lender Lender
+	videos   Store
+	runpod   runpod.Client
+	uploader Uploader
 }
 
 // NewGenerator returns a Generator that records requests in videos, sends
-// them through client, and lends each source image to Runpod through lender.
-func NewGenerator(videos Store, client runpod.Client, lender Lender) Generator {
-	return Generator{videos: videos, runpod: client, lender: lender}
+// them through client, and uploads each source image for Runpod through uploader.
+func NewGenerator(videos Store, client runpod.Client, uploader Uploader) Generator {
+	return Generator{videos: videos, runpod: client, uploader: uploader}
 }
 
 // The reasons Generate sends or records nothing.
 var (
 	// ErrNoImage means step 2 has no selected image to generate from.
 	ErrNoImage = errors.New("no selected image")
-	// ErrLend means the image could not be put where Runpod reads it.
-	ErrLend = errors.New("lend image")
+	// ErrUpload means the image could not be put where Runpod reads it.
+	ErrUpload = errors.New("upload image")
 	// ErrRefused means Runpod did not accept the request.
 	ErrRefused = errors.New("request refused")
 	// ErrUnrecorded means Runpod accepted the request, which is billed, but
@@ -65,7 +65,7 @@ var (
 
 // Generate sends one paid request for a video of the image the project
 // selected in step 2, and records it so the Worker collects the video. It
-// lends the image to Runpod first, recording the file before it is put, so it
+// uploads the image for Runpod first, recording the file before it is put, so it
 // is removed even if the request then fails.
 func (g Generator) Generate(ctx context.Context, projectID string, req Request) error {
 	img, err := g.videos.SelectedImage(ctx, projectID)
@@ -77,13 +77,13 @@ func (g Generator) Generate(ctx context.Context, projectID string, req Request) 
 	}
 	id := newID()
 	key := "videos/" + id + "/source"
-	if err := g.videos.lending(ctx, key, id); err != nil {
+	if err := g.videos.uploading(ctx, key, id); err != nil {
 		return err
 	}
-	url, err := g.lender.Lend(ctx, key, http.DetectContentType(img.Data), img.Data, LendTTL)
+	url, err := g.uploader.Upload(ctx, key, http.DetectContentType(img.Data), img.Data, UploadTTL)
 	if err != nil {
-		g.videos.logged(ctx, "lend image", err)
-		return fmt.Errorf("%w: %w", ErrLend, err)
+		g.videos.logged(ctx, "upload image", err)
+		return fmt.Errorf("%w: %w", ErrUpload, err)
 	}
 	// From here the request is billed, so it no longer follows the page's
 	// request: a closed tab or a reload must not cancel recording the job.
@@ -138,8 +138,8 @@ func (s Store) add(ctx context.Context, projectID, id, imageID string, req Reque
 	}))
 }
 
-// newID returns the id of a request about to be sent; the image is lent
-// to Runpod under it before the row exists.
+// newID returns the id of a request about to be sent; the image is uploaded
+// for Runpod under it before the row exists.
 func newID() string {
 	return uuid.NewV7().String()
 }

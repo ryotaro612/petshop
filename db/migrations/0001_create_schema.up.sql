@@ -80,7 +80,7 @@ CREATE UNIQUE INDEX image_drafts_project_id_edits
 	ON image_drafts (project_id, transparent, key_color IS NOT NULL);
 
 -- Step 3: video requests made from a project's images, each provider model's own inputs and responses, how each
--- request finished, the videos that came back, the video selected for step 4, and the images lent to Runpod through R2.
+-- request finished, the videos that came back, the video selected for step 4, and the images uploaded to R2 for Runpod.
 
 CREATE TABLE video_models (
 	-- The image-to-video models the app offers; a lookup table rather than a CHECK list.

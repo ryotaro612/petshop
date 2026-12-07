@@ -18,7 +18,7 @@ type fixture struct {
 	generator Generator
 	worker    Worker
 	runpod    *videotest.Runpod
-	lender    videotest.Lender
+	uploader  videotest.Uploader
 	db        *sqlx.DB
 	projectID string
 	imageID   string
@@ -40,11 +40,11 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	fake := videotest.NewRunpod(t)
-	lender := videotest.NewLender("https://r2.example")
+	uploader := videotest.NewUploader("https://r2.example")
 	store := NewStore(db, logger)
 	return fixture{
-		store: store, generator: NewGenerator(store, fake.Client(), lender), worker: NewWorker(db, logger, fake.Client(), lender, videotest.FFmpeg(t, silentMP4)),
-		runpod: fake, lender: lender, db: db, projectID: p.ProjectID, imageID: imageID,
+		store: store, generator: NewGenerator(store, fake.Client(), uploader), worker: NewWorker(db, logger, fake.Client(), uploader, videotest.FFmpeg(t, silentMP4)),
+		runpod: fake, uploader: uploader, db: db, projectID: p.ProjectID, imageID: imageID,
 	}
 }
 

@@ -27,8 +27,8 @@ func TestGenerate(t *testing.T) {
 	}
 	id := videoID(t, body)
 	key := "videos/" + id + "/source"
-	if lent, ok := a.lender.Lent(key); !ok || !bytes.Equal(lent, videotest.PNG) || got.Image != "https://r2.example/"+key {
-		t.Errorf("POST %s sent image %q; want the selected image lent at %s", Path(a.projectID), got.Image, key)
+	if uploaded, ok := a.uploader.Uploaded(key); !ok || !bytes.Equal(uploaded, videotest.PNG) || got.Image != "https://r2.example/"+key {
+		t.Errorf("POST %s sent image %q; want the selected image uploaded at %s", Path(a.projectID), got.Image, key)
 	}
 	for _, want := range []string{"She waves", "Waiting in Runpod", `>Seed</dt>`} {
 		if !strings.Contains(body, want) {

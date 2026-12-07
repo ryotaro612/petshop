@@ -1,4 +1,4 @@
-// Package r2 puts files in a private Cloudflare R2 bucket and lends them out
+// Package r2 uploads files to a private Cloudflare R2 bucket and hands them out
 // through time-limited presigned URLs, so Runpod can download an image from
 // an app that listens only on 127.0.0.1 (S3.5).
 package r2
@@ -52,9 +52,9 @@ func NewAt(endpoint string, secure bool, keyID, secret, name string) (Bucket, er
 	return Bucket{client: client, name: name}, nil
 }
 
-// Lend stores data under key and returns a URL that downloads it until ttl
+// Upload stores data under key and returns a URL that downloads it until ttl
 // has passed.
-func (b Bucket) Lend(ctx context.Context, key, contentType string, data []byte, ttl time.Duration) (string, error) {
+func (b Bucket) Upload(ctx context.Context, key, contentType string, data []byte, ttl time.Duration) (string, error) {
 	_, err := b.client.PutObject(ctx, b.name, key, bytes.NewReader(data), int64(len(data)),
 		minio.PutObjectOptions{ContentType: contentType})
 	if err != nil {

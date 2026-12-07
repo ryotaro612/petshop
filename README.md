@@ -25,7 +25,7 @@ Runpod and R2 are faked: every video is a sample clip, the balance is made up, a
 
 Production sends real requests to Runpod, and each video is billed.
 
-1. Create a Cloudflare R2 bucket and an API token with Object Read & Write on it. The app lends each image to Runpod through this bucket.
+1. Create a Cloudflare R2 bucket and an API token with Object Read & Write on it. The app uploads each image to this bucket for Runpod to download.
 2. Put these four secrets in the environment of the command below. Use whatever you keep secrets in; do not write a real key into a file in the repository.
 
    | Variable | Value |

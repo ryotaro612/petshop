@@ -27,8 +27,8 @@ func TestGenerate(t *testing.T) {
 		t.Fatalf("List after Generate = %+v, want one running video of the selected image", list.Videos)
 	}
 	key := "videos/" + list.Videos[0].VideoID + "/source"
-	if lent, ok := f.lender.Lent(key); !ok || !bytes.Equal(lent, videotest.PNG) || sent[0].Image != "https://r2.example/"+key {
-		t.Errorf("Generate sent image %q, want the selected image lent at %s", sent[0].Image, key)
+	if uploaded, ok := f.uploader.Uploaded(key); !ok || !bytes.Equal(uploaded, videotest.PNG) || sent[0].Image != "https://r2.example/"+key {
+		t.Errorf("Generate sent image %q, want the selected image uploaded at %s", sent[0].Image, key)
 	}
 }
 

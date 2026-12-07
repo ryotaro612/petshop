@@ -25,7 +25,7 @@ type Config struct {
 	RunpodAPIKey string
 	// FakeRunpod is the MP4 a fake Runpod returns for every video; empty uses the real Runpod and R2.
 	FakeRunpod string
-	// R2 is the bucket step 3 lends images to Runpod from (-r2-bucket), with its account and token from the environment.
+	// R2 is the bucket step 3 uploads images to for Runpod (-r2-bucket), with its account and token from the environment.
 	R2 r2.Config
 	// ShutdownDeadline bounds work in progress after Ctrl-C; air waits a little longer (kill_delay in .air.toml).
 	ShutdownDeadline time.Duration
@@ -52,7 +52,7 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, which removes a video's sound and takes its frames out, or its name on the PATH")
 	flags.StringVar(&c.FFprobePath, "ffprobe", "ffprobe", "path to the ffprobe command, which comes with ffmpeg, or its name on the PATH")
-	flags.StringVar(&c.R2.Bucket, "r2-bucket", "", "Cloudflare R2 bucket that lends step 3's images to Runpod (required unless -fake-runpod)")
+	flags.StringVar(&c.R2.Bucket, "r2-bucket", "", "Cloudflare R2 bucket that step 3's images are uploaded to for Runpod (required unless -fake-runpod)")
 	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video; the balance and R2 are faked too, so no secret is needed (make dev passes one)")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err

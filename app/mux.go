@@ -24,11 +24,11 @@ import (
 
 // NewMux returns a handler that routes every request of the app to its
 // handler. client calls Runpod's API (tests point it at a fake server),
-// lender lends step 3's source images to Runpod, db stores the projects and
+// uploader uploads step 3's source images for Runpod, db stores the projects and
 // their images and videos, logger records their failures, and rembgPath is
 // the rembg command that makes images transparent; frameDir is the folder
 // step 4 keeps the frames' files in.
-func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slog.Logger, rembgPath, frameDir string) http.Handler {
+func NewMux(client runpod.Client, uploader studio.Uploader, db *sqlx.DB, logger *slog.Logger, rembgPath, frameDir string) http.Handler {
 	mux := http.NewServeMux()
 	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
 	mux.Handle("GET /static/", http.StripPrefix("/static/", NewStaticHandler()))
@@ -52,7 +52,7 @@ func NewMux(client runpod.Client, lender studio.Lender, db *sqlx.DB, logger *slo
 	mux.Handle("DELETE /projects/{id}/images/{image}", images.NewDeleteHandler())
 	mux.Handle("GET /images/{image}", illustration.NewImageHandler(imageStore))
 	videoStore := studio.NewStore(db, logger)
-	videos := video.New(projects, videoStore, client, lender)
+	videos := video.New(projects, videoStore, client, uploader)
 	mux.Handle("GET /projects/{id}/videos", videos.NewPageHandler())
 	mux.Handle("POST /projects/{id}/videos", videos.NewGenerateHandler())
 	mux.Handle("GET /projects/{id}/videos/{video}", videos.NewTileHandler())

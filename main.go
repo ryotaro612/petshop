@@ -47,19 +47,19 @@ func main() {
 	// One HTTP client for every outgoing call, so they share a connection pool.
 	httpClient := &http.Client{Timeout: 15 * time.Second}
 	client := runpod.New(c.RunpodAPIKey, httpClient)
-	lender, err := videoLender(signaled, c, &client)
+	uploader, err := imageUploader(signaled, c, &client)
 	if err != nil {
 		slog.Error("video requests", "err", err)
 		os.Exit(1)
 	}
 	// Step 3's videos are collected in the background until the shutdown
 	// starts; the next start resumes the jobs still running.
-	go studio.NewWorker(db, logger, client, lender, c.FFmpegPath).Run(signaled, c.VideoPollInterval)
+	go studio.NewWorker(db, logger, client, uploader, c.FFmpegPath).Run(signaled, c.VideoPollInterval)
 	// Step 4's frames are cut out in the background too, one video at a time.
 	// Their files are a cache the system may clear: step 4 makes them again.
 	frameDir := filepath.Join(os.TempDir(), "petshop-frames")
 	go reel.NewExtractor(db, logger, reel.Tools{FFmpeg: c.FFmpegPath, FFprobe: c.FFprobePath}, frameDir).Run(signaled, c.FramePollInterval)
-	server := &http.Server{Addr: addr, Handler: app.NewMux(client, lender, db, logger, c.RembgPath, frameDir)}
+	server := &http.Server{Addr: addr, Handler: app.NewMux(client, uploader, db, logger, c.RembgPath, frameDir)}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	slog.Info("listening", "url", "http://"+addr)
@@ -82,11 +82,11 @@ func main() {
 	}
 }
 
-// videoLender returns where step 3 lends images to Runpod: the R2 bucket.
+// imageUploader returns where step 3 uploads images for Runpod: the R2 bucket.
 // With -fake-runpod, it starts a fake Runpod and a fake R2 that live until
 // ctx is canceled, and points client and the bucket at them, so the app
-// sends nothing outside: videos, the balance and the lent images are faked.
-func videoLender(ctx context.Context, c app.Config, client *runpod.Client) (studio.Lender, error) {
+// sends nothing outside: videos, the balance and the uploaded images are faked.
+func imageUploader(ctx context.Context, c app.Config, client *runpod.Client) (studio.Uploader, error) {
 	if c.FakeRunpod == "" {
 		return r2.New(c.R2)
 	}

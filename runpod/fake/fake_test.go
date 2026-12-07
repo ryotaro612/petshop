@@ -36,16 +36,16 @@ func start(t *testing.T, queued, running time.Duration) (runpod.Client, []byte) 
 	return client, data
 }
 
-// input is a job's input, with an image lent from a fake bucket, since the
+// input is a job's input, with an image uploaded to a fake bucket, since the
 // fake downloads it.
 func input(t *testing.T) runpod.VideoInput {
 	t.Helper()
-	return runpod.VideoInput{Prompt: "She waves", Image: lend(t, "source.png", []byte("image bytes")), Duration: 3, Resolution: "720p", Seed: 1}
+	return runpod.VideoInput{Prompt: "She waves", Image: upload(t, "source.png", []byte("image bytes")), Duration: 3, Resolution: "720p", Seed: 1}
 }
 
-// lendFrom puts data in a new fake bucket through the app's R2 client and
+// uploadFrom puts data in a new fake bucket through the app's R2 client and
 // returns its presigned URL and the client.
-func lendFrom(t *testing.T, key string, data []byte) (string, r2.Bucket) {
+func uploadFrom(t *testing.T, key string, data []byte) (string, r2.Bucket) {
 	t.Helper()
 	sut, err := fake.StartBucket(t.Context())
 	if err != nil {
@@ -55,17 +55,17 @@ func lendFrom(t *testing.T, key string, data []byte) (string, r2.Bucket) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	url, err := bucket.Lend(t.Context(), key, "image/png", data, time.Hour)
+	url, err := bucket.Upload(t.Context(), key, "image/png", data, time.Hour)
 	if err != nil {
-		t.Fatalf("Lend to the fake bucket = %v, want no error", err)
+		t.Fatalf("Upload to the fake bucket = %v, want no error", err)
 	}
 	return url, bucket
 }
 
-// lend is lendFrom's URL.
-func lend(t *testing.T, key string, data []byte) string {
+// upload is uploadFrom's URL.
+func upload(t *testing.T, key string, data []byte) string {
 	t.Helper()
-	url, _ := lendFrom(t, key, data)
+	url, _ := uploadFrom(t, key, data)
 	return url
 }
 
@@ -190,10 +190,10 @@ func TestBalance(t *testing.T) {
 	}
 }
 
-func TestBucketLendsAndRemoves(t *testing.T) {
+func TestBucketUploadsAndRemoves(t *testing.T) {
 	t.Parallel()
 	data := bytes.Repeat([]byte("image bytes "), 20000)
-	url, bucket := lendFrom(t, "videos/1/source", data)
+	url, bucket := uploadFrom(t, "videos/1/source", data)
 
 	resp, err := http.Get(url)
 	if err != nil {
@@ -209,7 +209,7 @@ func TestBucketLendsAndRemoves(t *testing.T) {
 	after.Body.Close()
 
 	if resp.StatusCode != http.StatusOK || !bytes.Equal(got, data) {
-		t.Errorf("GET of the presigned URL = %d with %d bytes, want 200 with the %d bytes lent", resp.StatusCode, len(got), len(data))
+		t.Errorf("GET of the presigned URL = %d with %d bytes, want 200 with the %d bytes uploaded", resp.StatusCode, len(got), len(data))
 	}
 	if removeErr != nil || after.StatusCode != http.StatusNotFound {
 		t.Errorf("Remove = %v, then GET = %d; want no error, then 404", removeErr, after.StatusCode)
