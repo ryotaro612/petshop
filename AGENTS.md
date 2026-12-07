@@ -48,6 +48,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Fake only unmanaged out-of-process dependencies, which here means Runpod and the external commands: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API, and replace rembg and ffmpeg with stand-ins, so tests run without them. Use the real SQLite for the app's own data, opened with `dbtest.Open(t)`.
 - Put a setup helper that several packages' tests share in a `<package>/<package>test` subpackage, as `db/dbtest` and the standard library's `net/http/httptest` do, not in the package itself: it imports `testing`, and only tests import the subpackage, so the app binary never contains it. Do not write assert helpers.
 - Test behavior that one handler or function decides with a unit test; add a browser test in `test/` only for what needs a real browser, such as Datastar patching the page or Carbon elements responding.
+- Reproduce a reported browser problem in Google Chrome, the browser the user works in (Playwright's `Channel: "chrome"`), before fixing it: a fix made for WebKit's behavior once missed what the user saw.
 - Name the value a test exercises `sut` (system under test), such as a handler, the mux, a client or an opened database; call a function under test directly.
 - Call `t.Parallel()` at the start of every test and every `t.Run` subtest, and write table cases with a `name`.
 - Pass `t.Context()` to code under test, not `context.Background()`, so its work is canceled when the test ends.

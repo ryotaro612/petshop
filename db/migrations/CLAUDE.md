@@ -16,6 +16,7 @@ Design every table by *SQL Antipatterns* (Bill Karwin). The rules below are the 
 - Store money as an integer of the smallest unit (for example micro-dollars for Runpod prices), not `REAL` (Rounding Errors).
 - Put a fixed set of allowed values in a lookup table referenced by a foreign key, not in a `CHECK (x IN (…))` list (31 Flavors). Exception: a value only one provider's model takes, such as WAN 2.5's resolutions, is a `CHECK` in that model's table (`wan25_jobs`), since no other table shares it.
 - Keep `video_jobs` and `videos` free of provider fields; a model's inputs, Runpod's job id and its raw answers, which carry the cost, go in the model's own table (`wan25_jobs`), so another provider adds a table instead of columns.
+- Keep in `video_jobs` only what every model requires, such as the image a video starts from. An input only some models take, such as an end image, goes in the model's own table, though its foreign key to `images` is then written once per table.
 - Store files such as images and videos in `BLOB` columns, not as paths to files elsewhere (Phantom Files). Step 4's cut-out frames are not such files: they are a cache outside the database that ffmpeg remakes from the stored video in seconds, and no column holds their paths.
 - Make columns `NOT NULL` unless a missing value is meaningful; never use a sentinel such as `''` or `-1` for "unknown" (Fear of the Unknown).
 - Add an index only for a query that needs it, and name the query in a comment (Index Shotgun).
