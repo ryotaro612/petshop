@@ -6,11 +6,10 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 ## Requirements
 - Support both whole-image prompt edits and mask-scoped edits.
 - Preserve pixels outside a partial-edit mask by compositing the generated result over the original with the mask, in Go, because the Public Endpoint edit models do not take a mask and may redraw the whole image.
-- Support image-to-video generation and later video-to-sprite-sheet processing.
 - Follow `docs/requirements.md` for the sprite-sheet project workflow; it records the user's decisions (frames at the video's own rate, cell size computed per sheet, loop range chosen by the user).
 - Call one guided run from an illustration to a sprite sheet a *project*, not a session or workflow: "session" reads as a login session in a web app, and "workflow" or "pipeline" names the steps (and ComfyUI graphs), not one run of them.
 - Keep generation off the local Mac; do not assume a local GPU.
-- Serve the app from one binary; the only other programs it needs are rembg (background removal) and ffmpeg with its ffprobe (frame extraction), run locally as external commands.
+- Serve the app from one binary; the only other programs it needs are rembg (step 2's background removal) and ffmpeg with its ffprobe (step 4's frames and their chroma key cut-out), run locally as external commands.
 - Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
 - Keep `make run` free of any secret manager: it reads the secrets from its environment, so a developer needs no `op`. The user keeps theirs in 1Password: `.env` holds only `op://` references and the ignored `run.local.sh` starts `make run` through `op run`. Never write a real key into `.env` or any other file.
 - Do not send generation requests without being asked, because Public Endpoints bill per request. `make dev` runs the app with a fake Runpod and a fake R2 (`-fake-runpod`): every video is a sample MP4, the balance is made up, and no secret is read, so it does not go through `op run`; only `make run` uses the real services and sends paid requests.
@@ -36,8 +35,8 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Answer errors with `errorpage.Serve(w, r, status)`, not `http.Error` or `http.NotFound`, so the user sees the 4xx or 5xx page; it answers a Datastar request with status 200, because Datastar applies only successful responses.
 - Answer 404 only when a store reports that the thing does not exist (`project.ErrNotFound`, or `errNotFound` in a step's store) and 500 for any other store error, as `project.Load` does, because a 404 page tells the user the thing was deleted.
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
-- Open: whether video-to-sprite-sheet conversion runs in Go or on RunPod.
 - Lend images to Runpod through presigned Cloudflare R2 URLs (`r2.Bucket.Lend`), because image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide; the app's own copies stay in SQLite.
+- Give a URL that the browser may keep for good (`Cache-Control: immutable`) a version that changes when its content is made again, as step 4's frame URLs do (`?v=`), because a browser kept showing the frames of an earlier extraction at the same URL.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
 
@@ -46,7 +45,7 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Exception: a step's logic package may pin its schema rules (foreign keys, unique indexes, cascades) with SQL in `store_test.go` (`project/video/studio`), and read back what it stored, because those rules are easier to check there than through the routes.
 - Write each test as Arrange, Act, Assert with one Act; split behaviors into separate tests or tables instead of branching on `if` inside a test.
 - Follow the Go wiki's Go Test Comments: use `t.Error` so a test reports every failure, and `t.Fatal` only when setup fails or later checks cannot run; write messages as `Func(input) = got, want want`, naming the request for a handler (`GET /path = 404, want 200`).
-- Fake only unmanaged out-of-process dependencies, which here means Runpod: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API. Use the real SQLite for the app's own data, opened with `dbtest.Open(t)`.
+- Fake only unmanaged out-of-process dependencies, which here means Runpod and the external commands: point the `runpod.Client` at an `httptest` server, as `TestMain` in `test/` does, so no test calls the real API, and replace rembg and ffmpeg with stand-ins, so tests run without them. Use the real SQLite for the app's own data, opened with `dbtest.Open(t)`.
 - Put a setup helper that several packages' tests share in a `<package>/<package>test` subpackage, as `db/dbtest` and the standard library's `net/http/httptest` do, not in the package itself: it imports `testing`, and only tests import the subpackage, so the app binary never contains it. Do not write assert helpers.
 - Test behavior that one handler or function decides with a unit test; add a browser test in `test/` only for what needs a real browser, such as Datastar patching the page or Carbon elements responding.
 - Name the value a test exercises `sut` (system under test), such as a handler, the mux, a client or an opened database; call a function under test directly.
