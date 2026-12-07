@@ -186,9 +186,10 @@ func TestProgressWhenDone(t *testing.T) {
 
 	body := a.do(t, http.MethodGet, target).Body.String()
 
-	// The editor replaces the progress: a slider over all frames, the sheet
-	// of the whole range, and no more polling for progress.
-	for _, want := range []string{`max="4"`, ` value="4"`, "2 columns × 2 rows", Path(a.projectID) + ".png?first=1&amp;last=4"} {
+	// The editor replaces the progress: a slider over all frames, the loop's
+	// rate starting at the video's, the sheet of the whole range, and no
+	// more polling for progress.
+	for _, want := range []string{`max="4"`, ` value="4"`, `label-text="Frames per second"`, `_fps: 24`, "2 columns × 2 rows", Path(a.projectID) + ".png?first=1&amp;last=4"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s with every frame cut out: body is missing %q", target, want)
 		}

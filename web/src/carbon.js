@@ -7,6 +7,8 @@ import "@carbon/web-components/es/components/link/link.js";
 import "@carbon/web-components/es/components/search/search.js";
 import "@carbon/web-components/es/components/text-input/text-input.js";
 import "@carbon/web-components/es/components/textarea/textarea.js";
+import "@carbon/web-components/es/components/slider/slider.js";
+import "@carbon/web-components/es/components/slider/slider-input.js";
 import "@carbon/web-components/es/components/radio-button/radio-button.js";
 import "@carbon/web-components/es/components/radio-button/radio-button-group.js";
 import "@carbon/web-components/es/components/inline-loading/inline-loading.js";

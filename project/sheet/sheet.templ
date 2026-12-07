@@ -5,7 +5,6 @@ import (
 	"github.com/ryotaro612/petshop/layout"
 	"github.com/ryotaro612/petshop/project"
 	"github.com/ryotaro612/petshop/project/sheet/reel"
-	"math"
 	"net/url"
 	"strconv"
 )
@@ -55,11 +54,13 @@ templ workSection(p project.Project, w work) {
 // once the slider rests. $_tick, which stays in the browser, is the loop's
 // position in the cells the sheet will have: it counts up to the last frame
 // and, when ping-pong, on through the frames between the ends, backward.
+// $_fps is the rate the loop plays at, and $_due when its next cell is due;
+// both stay in the browser, since the sheet holds no rate.
 templ editor(p project.Project, w work) {
 	<div
 		class="sheet-editor"
-		data-signals={ fmt.Sprintf("{first: 1, last: %d, pingPong: false, frame: 1, _tick: 0}", w.progress.FrameCount) }
-		{ templ.Attributes{"data-on-interval__duration." + strconv.Itoa(frameMillis(w.progress)) + "ms": loopStep}... }
+		data-signals={ fmt.Sprintf("{first: 1, last: %d, pingPong: false, frame: 1, _tick: 0, _fps: %s, _due: 0}", w.progress.FrameCount, frameRate(w.progress)) }
+		data-on-interval__duration.5ms={ loopStep }
 	>
 		// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 		<cds-tile class="input-panel sheet-range-panel">
@@ -72,6 +73,24 @@ templ editor(p project.Project, w work) {
 				data-on:cds-checkbox-changed={ "$pingPong = el.checked; @get('" + Path(p.ProjectID) + "/layout')" }
 				helper-text="Plays the frames forward, then backward"
 			>Ping-pong loop</cds-checkbox>
+			// The rate changes only the preview: the app that plays the sheet
+			// sets its own, and this shows what a rate looks like there.
+			// Carbon's slider with one handle and its number field, for
+			// dragging to a rate by eye and typing an exact one.
+			<div class="sheet-fps">
+				<cds-slider
+					id="sheet-fps"
+					label-text="Frames per second"
+					min={ strconv.Itoa(minRate) }
+					max={ strconv.Itoa(maxRate) }
+					step="1"
+					value={ frameRate(w.progress) }
+					data-on:cds-slider-changed={ setRate }
+				>
+					<cds-slider-input aria-label="Frames per second" type="number"></cds-slider-input>
+				</cds-slider>
+				<p class="cds--type-helper-text-01">{ fmt.Sprintf("The video's is %s. It changes only this preview.", frameRate(w.progress)) }</p>
+			</div>
 			// The loop is the result and the only preview (S4.5): whether the
 			// last frame flows into the first shows as it repeats. It keeps the
 			// video's shape, which the stylesheet reads from the two numbers.
@@ -171,17 +190,32 @@ templ sheetNumbers(l reel.Layout) {
 	</dl>
 }
 
-// frameMillis is how long the loop shows each frame, from the video's own
-// frame rate.
-func frameMillis(p reel.Progress) int {
-	return int(math.Round(1000 / p.FramesPerSecond))
+// The rates the preview can play at, in frames per second.
+const (
+	minRate = 1
+	maxRate = 60
+)
+
+// frameRate is the video's own frame rate, which the loop starts at.
+func frameRate(p reel.Progress) string {
+	return strconv.FormatFloat(p.FramesPerSecond, 'f', -1, 64)
 }
 
-// loopStep moves the loop on by one cell. With d frames after the first, a
-// plain loop has d + 1 cells and a ping-pong one 2d: forward to the last
-// frame, then backward to the one after the first.
-const loopStep = "$_tick = ($_tick + 1) % ($pingPong && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
-	"$frame = $first + ($_tick <= $last - $first ? $_tick : 2 * ($last - $first) - $_tick)"
+// setRate takes the rate the user dragged to or typed; one that is empty or
+// outside the range leaves the loop as it plays. The next cell is due at
+// once, so a loop does not sit out a slow rate's wait at a fast one.
+var setRate = fmt.Sprintf("+evt.detail.value >= %d && +evt.detail.value <= %d && ($_fps = +evt.detail.value, $_due = 0)", minRate, maxRate)
+
+// loopStep runs every few milliseconds and moves the loop on by one cell
+// when the next is due, so the rate can change while it plays; an interval
+// of its own per rate could not. A loop that fell behind, as in a hidden
+// tab, does not catch up by more than one cell. With d frames after the
+// first, a plain loop has d + 1 cells and a ping-pong one 2d: forward to the
+// last frame, then backward to the one after the first.
+const loopStep = "if (performance.now() >= $_due) { " +
+	"$_due = Math.max($_due, performance.now() - 1000 / $_fps) + 1000 / $_fps; " +
+	"$_tick = ($_tick + 1) % ($pingPong && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
+	"$frame = $first + ($_tick <= $last - $first ? $_tick : 2 * ($last - $first) - $_tick) }"
 
 // drawFrame draws the frame $frame names, counted from 1, on the canvas. A
 // frame that has not loaded yet draws nothing; the next tick tries again.

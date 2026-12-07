@@ -123,6 +123,18 @@
   box-shadow: 0 0 0 2px var(--cds-focus);
 }
 
+/* The preview's rate: Carbon's slider with the note under it. */
+.sheet-fps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sheet-fps p {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
 .sheet-figure {
   display: flex;
   flex-direction: column;
