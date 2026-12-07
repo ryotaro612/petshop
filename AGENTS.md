@@ -10,9 +10,10 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - Call one guided run from an illustration to a sprite sheet a *project*, not a session or workflow: "session" reads as a login session in a web app, and "workflow" or "pipeline" names the steps (and ComfyUI graphs), not one run of them.
 - Keep generation off the local Mac; do not assume a local GPU.
 - Serve the app from one binary; the only other programs it needs are rembg (step 2's background removal) and ffmpeg with its ffprobe (step 4's frames and their chroma key cut-out), run locally as external commands.
-- Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only; the app exits at startup without it.
+- Keep the RunPod API key out of browser code, templates, README examples, and git. Read it from the environment (`RUNPOD_API_KEY`) on the server only.
 - Keep `make run` free of any secret manager: it reads the secrets from its environment, so a developer needs no `op`. The user keeps theirs in 1Password: `.env` holds only `op://` references and the ignored `run.local.sh` starts `make run` through `op run`. Never write a real key into `.env` or any other file.
-- Do not send generation requests without being asked, because Public Endpoints bill per request. `make dev` runs the app with a fake Runpod and a fake R2 (`-fake-runpod`): every video is a sample MP4, the balance is made up, and no secret is read, so it does not go through `op run`; only `make run` uses the real services and sends paid requests.
+- Do not send generation requests without being asked, because Public Endpoints bill per request. Try things with `make dev`, which is always faked and needs no `op run`; only `make run` with the bucket and every secret sends paid requests.
+- The app fakes Runpod and R2 instead of exiting when the bucket or a secret is missing (the user's choice on 2026-12-08), so a production start that lost one saves sample videos in the production database; the startup warning is the only sign.
 - Offer only video models whose safety checker can be turned off (`enable_safety_checker`) and that the user has tried with a real request; so far only WAN 2.5. A clip of 2 s or longer is fine, because clips are trimmed afterwards.
 
 ## Implementation
@@ -37,6 +38,8 @@ Build a local-first tool that edits existing anime illustrations and turns them 
 - In the Makefile, write settings a user may override in upper case with `?=`, and internal names in lower case with `:=`, as the GNU Make manual recommends.
 - Upload each image Runpod needs to Cloudflare R2 and give Runpod a presigned URL to it (`r2.Bucket.Upload`), because image-to-video endpoints take the image only as a URL, which a server on 127.0.0.1 cannot provide; the app's own copies stay in SQLite.
 - Give a URL that the browser may keep for good (`Cache-Control: immutable`) a version that changes when its content is made again, as step 4's frame URLs do (`?v=`), because a browser kept showing the frames of an earlier extraction at the same URL.
+- Give a flag a default only when production uses it: `-fake-video` has none, so an empty value means the real services and no code has to tell a default from a given value.
+- Limit a repository-wide replacement to tracked files (`git ls-files`), because one once rewrote files under `.venv`.
 - Document any temporary limitation in `README.local.md`.
 - Do not commit images, videos, masks, model weights, or `.env`.
 

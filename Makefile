@@ -18,8 +18,7 @@ ARGS ?=
 venv := .venv
 # The rembg command the app runs (its -rembg flag defaults to this path).
 rembg := $(venv)/bin/rembg
-# Where make dev keeps the fake Runpod's MP4 (tmp/ and *.mp4 are not committed).
-# The MP4 make dev's fake Runpod returns for every video, made with ffmpeg: 3 seconds at 24 fps like WAN 2.5's, a box
+# The MP4 the fake Runpod returns for every video (the path the app uses unless -fake-video gives another; tmp/ and *.mp4 are not committed), made with ffmpeg: 3 seconds at 24 fps like WAN 2.5's, a box
 # that moves in a loop on a flat chroma key, so step 4 can cut its frames out.
 fake_video := tmp/fake-video.mp4
 # rembg's default model, where `rembg d` stores it (~/.rembg unless REMBG_HOME or U2NET_HOME is set).
@@ -33,13 +32,13 @@ assets := app/static/datastar.js app/static/carbon.js app/static/carbon.css $(pa
 
 ##@ Development
 
-dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod and R2, so it needs no secrets and nothing is billed; its data is in DEV_DB
-	go tool air -- -fake-runpod $(fake_video) -db "$(DEV_DB)" $(ARGS)
+dev: $(assets) $(rembg_model) $(fake_video) ## run the app with live reload (port 8790 unless ARGS sets -port) with a fake Runpod and R2, since it passes no -r2-bucket, so it needs no secrets and nothing is billed; its data is in DEV_DB
+	go tool air -- -db "$(DEV_DB)" $(ARGS)
 
 build: $(assets) $(templ_go) ## build the single binary bin/petshop (serves http://127.0.0.1:8790)
 	go build -o bin/petshop .
 
-run: build $(rembg_model) ## start bin/petshop against the real Runpod and R2, with the secrets in the environment (see README.md); video requests are billed
+run: build $(rembg_model) $(fake_video) ## start bin/petshop against the real Runpod and R2, with R2_BUCKET and the secrets in the environment (see README.md); video requests are billed. Without one of them it fakes both, as make dev does
 	./bin/petshop -r2-bucket "$(R2_BUCKET)" $(ARGS)
 
 test: $(assets) $(templ_go) ## run the unit and browser tests in parallel with the race detector (installs Chromium on first use)

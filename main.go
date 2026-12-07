@@ -83,14 +83,15 @@ func main() {
 }
 
 // imageUploader returns where step 3 uploads images for Runpod: the R2 bucket.
-// With -fake-runpod, it starts a fake Runpod and a fake R2 that live until
-// ctx is canceled, and points client and the bucket at them, so the app
-// sends nothing outside: videos, the balance and the uploaded images are faked.
+// With -fake-video, or when something the real Runpod and R2 need is missing, it starts a fake
+// Runpod and a fake R2 that live until ctx is canceled, and points client and
+// the bucket at them, so the app sends nothing outside: videos, the balance
+// and the uploaded images are faked.
 func imageUploader(ctx context.Context, c app.Config, client *runpod.Client) (studio.Uploader, error) {
-	if c.FakeRunpod == "" {
+	if c.FakeVideo == "" {
 		return r2.New(c.R2)
 	}
-	server, err := fake.Start(ctx, c.FakeRunpod, c.FakeQueued, c.FakeRunning)
+	server, err := fake.Start(ctx, c.FakeVideo, c.FakeQueued, c.FakeRunning)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +100,6 @@ func imageUploader(ctx context.Context, c app.Config, client *runpod.Client) (st
 	if err != nil {
 		return nil, err
 	}
-	slog.Warn("fake Runpod and R2: nothing is sent to Runpod or R2; every video is the same sample, and the balance is made up", "video", c.FakeRunpod)
+	slog.Warn("fake Runpod and R2: nothing is sent to Runpod or R2; every video is the same sample, and the balance is made up", "video", c.FakeVideo)
 	return r2.NewAt(bucket.Endpoint, false, "fake", "fake", "petshop")
 }

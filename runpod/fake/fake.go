@@ -1,7 +1,7 @@
 // Package fake stands in for what the app reaches outside itself: Runpod's
 // video Public Endpoints and its balance (Server), and the R2 bucket
 // (Bucket). With them, the whole app runs without paid requests or secrets
-// (petshop -fake-runpod, which make dev passes). The Server answers /run and
+// (the app uses them when the R2 bucket or a secret is missing, as in make dev). The Server answers /run and
 // /status like Runpod and serves one MP4 as every job's result.
 //
 // It follows these specifications, and the real run recorded in

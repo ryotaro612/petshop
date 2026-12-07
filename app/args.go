@@ -23,8 +23,9 @@ type Config struct {
 	FFprobePath string
 	// RunpodAPIKey comes from RUNPOD_API_KEY, never from a flag, which ps would show.
 	RunpodAPIKey string
-	// FakeRunpod is the MP4 a fake Runpod returns for every video; empty uses the real Runpod and R2.
-	FakeRunpod string
+	// FakeVideo is the MP4 the fake Runpod returns for every video. Unless it is empty, the app fakes
+	// Runpod and R2, and Config holds no secret; empty uses the real ones.
+	FakeVideo string
 	// R2 is the bucket step 3 uploads images to for Runpod (-r2-bucket), with its account and token from the environment.
 	R2 r2.Config
 	// ShutdownDeadline bounds work in progress after Ctrl-C; air waits a little longer (kill_delay in .air.toml).
@@ -52,8 +53,8 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 	flags.StringVar(&c.RembgPath, "rembg", ".venv/bin/rembg", "path to the rembg command (make dev and make run install it there)")
 	flags.StringVar(&c.FFmpegPath, "ffmpeg", "ffmpeg", "path to the ffmpeg command, which removes a video's sound and takes its frames out, or its name on the PATH")
 	flags.StringVar(&c.FFprobePath, "ffprobe", "ffprobe", "path to the ffprobe command, which comes with ffmpeg, or its name on the PATH")
-	flags.StringVar(&c.R2.Bucket, "r2-bucket", "", "Cloudflare R2 bucket that step 3's images are uploaded to for Runpod (required unless -fake-runpod)")
-	flags.StringVar(&c.FakeRunpod, "fake-runpod", "", "path to an MP4 that a fake Runpod returns for every video; the balance and R2 are faked too, so no secret is needed (make dev passes one)")
+	flags.StringVar(&c.R2.Bucket, "r2-bucket", "", "Cloudflare R2 bucket that step 3's images are uploaded to for Runpod; without it, or without one of RUNPOD_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in the environment, Runpod and R2 are faked")
+	flags.StringVar(&c.FakeVideo, "fake-video", "", "path to an MP4; giving it fakes Runpod and R2 even when the bucket and the secrets are given, and the fake Runpod returns it for every video. When they are faked without it, the video is tmp/fake-video.mp4, which make dev and make run make")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -74,19 +75,19 @@ func ParseArgs(args []string, getenv func(string) string, output io.Writer) (Con
 			return fail(fmt.Errorf("-%s must not be empty", path[0]))
 		}
 	}
-	if c.R2.Bucket == "" && c.FakeRunpod == "" {
-		return fail(fmt.Errorf("-r2-bucket must be set unless -fake-runpod is; make run passes R2_BUCKET"))
-	}
-	// The fakes take the place of Runpod and R2, so nothing needs a secret.
-	if c.FakeRunpod != "" {
-		return c, nil
-	}
+	// Runpod and R2 are real only when everything they need is given and
+	// -fake-video is not: Runpod cannot download an image from a fake R2 on
+	// 127.0.0.1, so one fake means both.
+	missing := c.R2.Bucket == ""
 	for _, name := range []string{"RUNPOD_API_KEY", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"} {
-		if getenv(name) == "" {
-			err := fmt.Errorf("%s is not set; set it in the environment before make run, or use make dev, which needs no secret", name)
-			fmt.Fprintln(output, err)
-			return Config{}, err
-		}
+		missing = missing || getenv(name) == ""
+	}
+	// Without -fake-video, the fakes serve the sample that make dev and make run make.
+	if missing && c.FakeVideo == "" {
+		c.FakeVideo = "tmp/fake-video.mp4"
+	}
+	if c.FakeVideo != "" {
+		return c, nil
 	}
 	c.RunpodAPIKey, c.R2.AccountID, c.R2.KeyID, c.R2.Secret = getenv("RUNPOD_API_KEY"), getenv("R2_ACCOUNT_ID"), getenv("R2_ACCESS_KEY_ID"), getenv("R2_SECRET_ACCESS_KEY")
 	return c, nil

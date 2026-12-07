@@ -19,7 +19,7 @@ make dev
 
 Open <http://127.0.0.1:8790>. The app restarts when a Go, templ or SQL file changes.
 
-Runpod and R2 are faked: every video is a sample clip, the balance is made up, and nothing is billed. No secret is needed.
+Runpod and R2 are faked: every video is a sample clip, the balance is made up, and nothing is billed. No secret is needed. The app fakes both whenever the bucket or one of production's four secrets is missing, or `-fake-video` is given, and `make dev` passes no bucket.
 
 ## Production
 
@@ -41,7 +41,7 @@ Production sends real requests to Runpod, and each video is billed.
    make run R2_BUCKET=<bucket name>
    ```
 
-Open <http://127.0.0.1:8790>. The app listens only on 127.0.0.1, and exits at startup if one of the four variables is missing.
+Open <http://127.0.0.1:8790>. The app listens only on 127.0.0.1. If the bucket or one of the four variables is missing, it does not exit: it fakes Runpod and R2 as in development, and its log warns that it does.
 
 `make run` builds `bin/petshop` and runs `./bin/petshop -r2-bucket <bucket name>`.
 

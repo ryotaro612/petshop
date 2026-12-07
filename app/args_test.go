@@ -30,7 +30,7 @@ func without(name string) func(string) string {
 	}
 }
 
-// bucket is the -r2-bucket flag, which make dev and make run always pass.
+// bucket is the -r2-bucket flag, which make run passes.
 var bucket = []string{"-r2-bucket", "petshop"}
 
 func TestParseArgs(t *testing.T) {
@@ -68,17 +68,35 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
-func TestParseArgsFakeRunpod(t *testing.T) {
+// With -fake-video, or without everything the real Runpod and R2 need, the
+// app fakes both, and keeps no secret.
+func TestParseArgsFakes(t *testing.T) {
 	t.Parallel()
-	// The fakes stand in for Runpod and R2, so no secret and no bucket is
-	// needed, and none is read.
-	getenv := func(string) string { return "" }
-	args := []string{"-fake-runpod", "tmp/fake-video.mp4"}
+	const sample = "tmp/fake-video.mp4"
+	tests := []struct {
+		name   string
+		args   []string
+		getenv func(string) string
+		want   string
+	}{
+		{name: "nothing given, as in make dev", args: nil, getenv: func(string) string { return "" }, want: sample},
+		{name: "missing Runpod API key", args: bucket, getenv: without("RUNPOD_API_KEY"), want: sample},
+		{name: "missing R2 bucket", args: nil, getenv: withKey, want: sample},
+		{name: "missing R2 account", args: bucket, getenv: without("R2_ACCOUNT_ID"), want: sample},
+		{name: "missing R2 key id", args: bucket, getenv: without("R2_ACCESS_KEY_ID"), want: sample},
+		{name: "missing R2 secret", args: bucket, getenv: without("R2_SECRET_ACCESS_KEY"), want: sample},
+		{name: "fake video given with the bucket and every secret", args: append([]string{"-fake-video", "/tmp/clip.mp4"}, bucket...), getenv: withKey, want: "/tmp/clip.mp4"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	got, err := ParseArgs(args, getenv, io.Discard)
+			got, err := ParseArgs(tt.args, tt.getenv, io.Discard)
 
-	if err != nil || got.FakeRunpod != "tmp/fake-video.mp4" || got.RunpodAPIKey != "" {
-		t.Errorf("ParseArgs(%q) = %+v, %v; want a fake Runpod and no secrets", args, got, err)
+			if err != nil || got.FakeVideo != tt.want || got.RunpodAPIKey != "" || got.R2.Secret != "" {
+				t.Errorf("ParseArgs(%q) = %+v, %v; want FakeVideo %q and no secrets", tt.args, got, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -97,11 +115,6 @@ func TestParseArgsRejects(t *testing.T) {
 		{name: "port too small", args: []string{"-port", "0"}, getenv: withKey},
 		{name: "port too large", args: []string{"-port", "70000"}, getenv: withKey},
 		{name: "extra argument", args: []string{"extra"}, getenv: withKey},
-		{name: "missing Runpod API key", args: bucket, getenv: without("RUNPOD_API_KEY")},
-		{name: "missing R2 bucket", args: nil, getenv: withKey},
-		{name: "missing R2 account", args: bucket, getenv: without("R2_ACCOUNT_ID")},
-		{name: "missing R2 key id", args: bucket, getenv: without("R2_ACCESS_KEY_ID")},
-		{name: "missing R2 secret", args: bucket, getenv: without("R2_SECRET_ACCESS_KEY")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
