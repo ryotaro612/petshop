@@ -27,6 +27,102 @@
   max-inline-size: 60rem;
 }
 
+/* The frame range: one track with a handle per end, made of two native range inputs laid over each other, in the
+   colors and sizes of Carbon's slider (2px track, 14px handles). */
+.sheet-range {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--cds-text-secondary);
+}
+
+.sheet-range-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--cds-text-primary);
+}
+
+.sheet-range-track {
+  position: relative;
+  flex: 1;
+  max-inline-size: 40rem;
+  block-size: 1.5rem;
+}
+
+/* The track, and over it the part between the handles; a handle's center runs from 7px to 7px before the end. */
+.sheet-range-track::before,
+.sheet-range-fill {
+  position: absolute;
+  inset-block-start: calc(50% - 1px);
+  block-size: 2px;
+  content: "";
+}
+
+.sheet-range-track::before {
+  inset-inline: 0;
+  background: var(--cds-border-subtle-01);
+}
+
+.sheet-range-fill {
+  inset-inline-start: calc(7px + (100% - 14px) * var(--from));
+  inline-size: calc((100% - 14px) * (var(--to) - var(--from)));
+  background: var(--cds-layer-selected-inverse);
+}
+
+/* Only the handles take the pointer, so each input moves its own handle wherever the other input lies. */
+.sheet-range-track input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+
+.sheet-range-track input.front {
+  z-index: 1;
+}
+
+.sheet-range-track input:focus {
+  outline: none;
+}
+
+.sheet-range-track input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cds-layer-selected-inverse);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sheet-range-track input::-moz-range-thumb {
+  inline-size: 14px;
+  block-size: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cds-layer-selected-inverse);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sheet-range-track input:hover::-webkit-slider-thumb,
+.sheet-range-track input:focus-visible::-webkit-slider-thumb {
+  background: var(--cds-interactive);
+  box-shadow: 0 0 0 2px var(--cds-focus);
+}
+
+.sheet-range-track input:hover::-moz-range-thumb,
+.sheet-range-track input:focus-visible::-moz-range-thumb {
+  background: var(--cds-interactive);
+  box-shadow: 0 0 0 2px var(--cds-focus);
+}
+
 .sheet-figure {
   display: flex;
   flex-direction: column;

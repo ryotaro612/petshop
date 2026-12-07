@@ -14,8 +14,6 @@ import "@carbon/web-components/es/components/loading/loading.js";
 import "@carbon/web-components/es/components/progress-bar/progress-bar.js";
 import "@carbon/web-components/es/components/notification/inline-notification.js";
 import "@carbon/web-components/es/components/tag/tag.js";
-import "@carbon/web-components/es/components/slider/slider.js";
-import "@carbon/web-components/es/components/slider/slider-input.js";
 import "@carbon/web-components/es/components/tabs/tabs.js";
 import "@carbon/web-components/es/components/tabs/tab.js";
 import "@carbon/web-components/es/components/copy-button/copy-button.js";

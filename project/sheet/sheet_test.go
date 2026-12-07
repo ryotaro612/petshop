@@ -188,7 +188,7 @@ func TestProgressWhenDone(t *testing.T) {
 
 	// The editor replaces the progress: a slider over all frames, the sheet
 	// of the whole range, and no more polling for progress.
-	for _, want := range []string{`max="4"`, `value-upper="4"`, "2 columns × 2 rows", Path(a.projectID) + ".png?first=1&amp;last=4"} {
+	for _, want := range []string{`max="4"`, ` value="4"`, "2 columns × 2 rows", Path(a.projectID) + ".png?first=1&amp;last=4"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET %s with every frame cut out: body is missing %q", target, want)
 		}

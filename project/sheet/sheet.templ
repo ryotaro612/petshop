@@ -64,24 +64,7 @@ templ editor(p project.Project, w work) {
 		// A white panel (Carbon's base tile, one layer up) marks what the user enters.
 		<cds-tile class="input-panel sheet-range-panel">
 			<h2 class="cds--type-heading-03">Sprite sheet</h2>
-			// Carbon's slider with a second handle: one for the first frame, one
-			// for the last. Its event carries only the handle that moved, so both
-			// values are read from the element.
-			<cds-slider
-				id="sheet-range"
-				label-text="Frame range"
-				min="1"
-				max={ strconv.Itoa(w.progress.FrameCount) }
-				step="1"
-				value="1"
-				value-upper={ strconv.Itoa(w.progress.FrameCount) }
-				hide-text-input
-				data-on:cds-slider-changed="$first = Number(el.value); $last = Number(el.unstable_valueUpper)"
-				data-on:cds-slider-changed__debounce.300ms={ "@get('" + Path(p.ProjectID) + "/layout')" }
-			>
-				<cds-slider-input aria-label="First frame" type="number"></cds-slider-input>
-				<cds-slider-input aria-label="Last frame" type="number"></cds-slider-input>
-			</cds-slider>
+			@rangeSlider(p, w.progress.FrameCount)
 			// A player that plays a sheet's cells in order loops without a jump
 			// when the sheet holds the range forward and then backward.
 			<cds-checkbox
@@ -94,7 +77,16 @@ templ editor(p project.Project, w work) {
 			// video's shape, which the stylesheet reads from the two numbers.
 			<figure class="sheet-figure" style={ fmt.Sprintf("--frame-width: %d; --frame-height: %d", w.progress.Width, w.progress.Height) }>
 				<figcaption class="cds--type-label-01" data-text="'Loop: frames ' + $first + ' to ' + $last + ($pingPong ? ', ping-pong' : '')">Loop</figcaption>
-				<img class="sheet-frame" alt="Looping preview of the selected frames" { framePath(w, "$frame")... }/>
+				// A canvas, not an image whose address changes: Safari cannot load
+				// an address per frame in time and shows other frames or none.
+				<canvas
+					class="sheet-frame"
+					role="img"
+					aria-label="Looping preview of the selected frames"
+					width={ strconv.Itoa(w.progress.Width) }
+					height={ strconv.Itoa(w.progress.Height) }
+					data-effect={ drawFrame }
+				></canvas>
 			</figure>
 			@sheetNumbers(w.sheet)
 			<div class="sheet-actions">
@@ -106,14 +98,63 @@ templ editor(p project.Project, w work) {
 				>Download PNG</cds-button>
 			</div>
 		</cds-tile>
-		// Every frame, loaded once and kept by the browser, so the loop does
-		// not wait for frames it has not shown yet.
-		<div hidden>
+		// Every frame, loaded once, for the canvas to draw: the loop does not
+		// wait for frames it has not shown yet.
+		<div id="sheet-frames" hidden>
 			for i := range w.progress.FrameCount {
 				<img src={ frameURL(w, i) } alt=""/>
 			}
 		</div>
 	</div>
+}
+
+// rangeSlider chooses the first and the last frame on one track with two
+// handles (S4.4). It is hand-made from two native range inputs laid over
+// each other, styled with Carbon's tokens: Carbon's own slider with a second
+// handle drags correctly only when it has exactly 100 values (2.68, 2.69).
+// Each handle stops at the other, and the sheet's numbers are asked for once
+// a handle rests.
+templ rangeSlider(p project.Project, count int) {
+	<div class="sheet-range" role="group" aria-labelledby="sheet-range-label">
+		<span id="sheet-range-label" class="cds--type-label-01">Frame range</span>
+		<div class="sheet-range-row">
+			<span class="cds--type-body-compact-01">1</span>
+			<div class="sheet-range-track">
+				<div class="sheet-range-fill" style="--from: 0; --to: 1" data-attr:style={ fillStyle(count) }></div>
+				// The first handle lies on top while the range sits in the right
+				// half, so two handles at the right end can still be parted.
+				<input
+					type="range"
+					aria-label="First frame"
+					min="1"
+					max={ strconv.Itoa(count) }
+					step="1"
+					value="1"
+					data-class:front={ fmt.Sprintf("$first + $last > %d", count+1) }
+					data-on:input="$first = Math.min(el.valueAsNumber, $last); el.value = $first"
+					data-on:input__debounce.300ms={ "@get('" + Path(p.ProjectID) + "/layout')" }
+				/>
+				<input
+					type="range"
+					aria-label="Last frame"
+					min="1"
+					max={ strconv.Itoa(count) }
+					step="1"
+					value={ strconv.Itoa(count) }
+					data-on:input="$last = Math.max(el.valueAsNumber, $first); el.value = $last"
+					data-on:input__debounce.300ms={ "@get('" + Path(p.ProjectID) + "/layout')" }
+				/>
+			</div>
+			<span class="cds--type-body-compact-01">{ strconv.Itoa(count) }</span>
+		</div>
+	</div>
+}
+
+// fillStyle places the filled part of the track between the two handles, as
+// shares of the track from 0 to 1.
+func fillStyle(count int) string {
+	steps := max(1, count-1)
+	return fmt.Sprintf("'--from: ' + ($first - 1) / %d + '; --to: ' + ($last - 1) / %d", steps, steps)
 }
 
 // sheetNumbers are the numbers of the sheet that Download builds from the
@@ -142,17 +183,16 @@ func frameMillis(p reel.Progress) int {
 const loopStep = "$_tick = ($_tick + 1) % ($pingPong && $last > $first ? 2 * ($last - $first) : $last - $first + 1); " +
 	"$frame = $first + ($_tick <= $last - $first ? $_tick : 2 * ($last - $first) - $_tick)"
 
+// drawFrame draws the frame $frame names, counted from 1, on the canvas. A
+// frame that has not loaded yet draws nothing; the next tick tries again.
+const drawFrame = "el.getContext('2d').clearRect(0, 0, el.width, el.height); " +
+	"el.getContext('2d').drawImage(document.getElementById('sheet-frames').children[$frame - 1], 0, 0)"
+
 // frameURL is the selected video's cut-out frame at index, from 0. The
 // browser keeps a frame for good, so the URL carries the frames' version:
 // frames made again get new URLs.
 func frameURL(w work, index int) string {
 	return "/frames/" + w.videoID + "/" + strconv.Itoa(index) + frameVersion(w)
-}
-
-// framePath binds an image to the frame a signal names, counted from 1,
-// with the same URL as frameURL, so the loop shows the frames loaded once.
-func framePath(w work, signal string) templ.Attributes {
-	return templ.Attributes{"data-attr:src": "'/frames/" + w.videoID + "/' + (" + signal + " - 1) + '" + frameVersion(w) + "'"}
 }
 
 // frameVersion is the query that tells one extraction's frames from another's.
